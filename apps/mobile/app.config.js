@@ -56,18 +56,20 @@ const SK_AD_NETWORK_ITEMS = [
   "3qcr597p9d.skadnetwork",
 ];
 
-// EAS Update の runtimeVersion は表示バージョンと同じ値をプラットフォームごとに直接書く。
-// runtimeVersion: { policy: "appVersion" } だと version から計算されるが、
-// eas update は EAS_BUILD_PLATFORM を設定しないため Android 分も iOS の version になり、
-// Android のビルド (ANDROID_VERSION) と一致せずアップデートが届かない。
-// ネイティブコードや config plugin を変えたリリースでは version を上げること
-// (runtimeVersion が同じ旧バイナリに、合わない JS が配られるのを防ぐ)。
+// EAS Update の runtimeVersion は fingerprint (ネイティブ依存・config plugin・この設定の
+// 評価結果などのハッシュ) で自動的に決まる。ネイティブ側が変わると値が変わり、
+// 合わない JS が古いビルドに届かない。version は fingerprint.config.js で材料から外している
+// (理由はそのファイル)。OTA は scripts/eas-update.js から公開する (manifest の version を
+// ビルドと同じにするため、EAS_BUILD_PLATFORM を設定して評価する)。
 module.exports = () => {
   const isAndroid = process.env.EAS_BUILD_PLATFORM === "android";
   return {
     name: "SH Timer",
     slug: "swimhub-timer",
     version: isAndroid ? ANDROID_VERSION : IOS_VERSION,
+    runtimeVersion: {
+      policy: "fingerprint",
+    },
     updates: {
       url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
     },
@@ -85,7 +87,6 @@ module.exports = () => {
       backgroundColor: "#EFF6FF",
     },
     ios: {
-      runtimeVersion: IOS_VERSION,
       supportsTablet: true,
       bundleIdentifier: "com.swimhubtimer.app",
       usesAppleSignIn: true,
@@ -101,7 +102,6 @@ module.exports = () => {
       },
     },
     android: {
-      runtimeVersion: ANDROID_VERSION,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#EFF6FF",
