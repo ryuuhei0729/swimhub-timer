@@ -49,9 +49,13 @@ jest.mock("../providers/I18nProvider", () => ({
   I18nProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+// 認証状態はテストごとに変えられる (既定はゲスト)。useAuth は描画時に呼ばれるので、
+// ファクトリの評価時点で mockLayoutAuth が未初期化でも問題ない。
+const GUEST_LAYOUT_AUTH = { user: null, isAuthenticated: false, guestMode: true, loading: false };
+let mockLayoutAuth: typeof GUEST_LAYOUT_AUTH = GUEST_LAYOUT_AUTH;
 jest.mock("../contexts/AuthProvider", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
-  useAuth: () => ({ user: null, isAuthenticated: false, guestMode: true, loading: false }),
+  useAuth: () => mockLayoutAuth,
 }));
 
 jest.mock("../lib/supabase", () => ({
@@ -97,6 +101,7 @@ const setInitialUrl = (Linking as unknown as { __setInitialUrl: (url: string | n
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLayoutAuth = GUEST_LAYOUT_AUTH;
   setInitialUrl(null);
   setPasswordRecoveryPending(false);
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
@@ -212,5 +217,66 @@ describe("RootLayout — completeAuthDeepLink token_hash 分岐", () => {
 
     // 2回目は claimOAuthCode が false を返すため、再交換もエラー表示も発生しない
     expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+  });
+});
+
+// timer-handoff Contract B4 / 条件 33: `swimhubtimer://measure` はルートの Linking ハンドラ
+// (completeAuthDeepLink と同じ場所) で受け、検証して MMKV の要求ストアに保存する。ログイン状態に
+// 関係なく保存するので、未ログイン・ゲストでもパラメータが失われない。
+// 実装前でも既存のテストが落ちないよう、新しいストアはこの describe の中でだけ読み込む。
+describe("RootLayout — swimhubtimer://measure の受信 (条件 33)", () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const measureStore = () =>
+    require("../stores/measure-request-store") as typeof import("../stores/measure-request-store");
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  const REQUEST_ID = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
+  const RETURN_URL = `swimhub://timer-result/${REQUEST_ID}`;
+  const MEASURE_URL = `swimhubtimer://measure?requestId=${REQUEST_ID}&distance=100&returnUrl=${encodeURIComponent(RETURN_URL)}`;
+  const EXPECTED = { requestId: REQUEST_ID, distance: 100, returnUrl: RETURN_URL };
+
+  beforeEach(() => measureStore().clearMeasureRequest());
+
+  it("ゲスト: 起動時の URL (cold start) の要求を保存する", async () => {
+    setInitialUrl(MEASURE_URL);
+    await render(<RootLayout />);
+    await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+  });
+
+  it("未ログイン (ゲストでもない): 要求を保存する (ログイン画面へ送られても失われない)", async () => {
+    mockLayoutAuth = { ...GUEST_LAYOUT_AUTH, guestMode: false };
+    setInitialUrl(MEASURE_URL);
+    await render(<RootLayout />);
+    await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+  });
+
+  it("起動中に届いた URL (url イベント) の要求を保存する", async () => {
+    await render(<RootLayout />);
+    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
+      string,
+      (e: { url: string }) => void,
+    ][];
+    const urlHandler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
+    expect(urlHandler).toBeDefined();
+
+    await urlHandler!({ url: MEASURE_URL });
+    await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+  });
+
+  it("returnUrl が一致しない要求は保存しない", async () => {
+    setInitialUrl(
+      `swimhubtimer://measure?requestId=${REQUEST_ID}&returnUrl=${encodeURIComponent("swimhub://auth/callback?code=x")}`,
+    );
+    await render(<RootLayout />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(measureStore().getMeasureRequest()).toBeNull();
+  });
+
+  it("measure の URL では認証の処理 (verifyOtp / exchangeCodeForSession / setSession) を呼ばない", async () => {
+    setInitialUrl(MEASURE_URL);
+    await render(<RootLayout />);
+    await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+    expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    expect(mockSetSession).not.toHaveBeenCalled();
   });
 });

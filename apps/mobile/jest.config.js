@@ -2,6 +2,8 @@
 module.exports = {
   preset: "jest-expo",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
+  // 画面単位の共通モック一式 (`__tests__/*Harness.tsx`) はテストではないので集めない。
+  testPathIgnorePatterns: ["/node_modules/", "Harness\\.tsx?$"],
   // Resolve the workspace TS packages to their source so babel-jest transforms
   // them (they ship raw .ts via package "main", not a compiled build).
   moduleNameMapper: {

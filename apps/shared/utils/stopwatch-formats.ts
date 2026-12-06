@@ -1,3 +1,13 @@
+/**
+ * Truncates to 1/100 s the same way `formatTime` does (same epsilon), so a value
+ * sent elsewhere (e.g. to SwimHub) matches the digits shown in the video.
+ * Dividing an integer centisecond count by 100 gives the nearest double to the
+ * 2-decimal value, so it serializes without extra digits.
+ */
+export function truncateToCentiseconds(seconds: number): number {
+  return Math.floor(seconds * 100 + 1e-7) / 100;
+}
+
 export function formatTime(seconds: number): string {
   if (seconds < 0) seconds = 0;
 

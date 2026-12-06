@@ -21,6 +21,8 @@ jest.mock("react-i18next", () => ({
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  // timer-handoff: 書き出し画面は paywall からの戻りを useFocusEffect で受ける (この試験では使わない)
+  useFocusEffect: jest.fn(),
 }));
 
 // --- Auth (mutable per test) ---

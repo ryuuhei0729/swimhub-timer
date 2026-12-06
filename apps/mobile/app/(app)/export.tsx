@@ -44,6 +44,9 @@ import {
   getGuestTodayCount,
 } from "../../lib/guest-daily-limit";
 import { GuestExportIndicator } from "../../components/plan/GuestExportIndicator";
+import { HandoffSheetModal } from "../../components/handoff/HandoffSheetModal";
+import { localFileExists } from "../../lib/handoff/local-file";
+import { useSwimHubHandoff } from "../../hooks/useSwimHubHandoff";
 import { FinishSummaryTable } from "../../components/splits/FinishSummaryTable";
 import {
   getStopwatchWrapperStyle,
@@ -80,6 +83,12 @@ function getCaptureRef() {
   }
 }
 
+/** ログインから引き継ぐ書き出し済みの動画。ファイルが無ければ引き継がない */
+function restorableExportedVideoPath(): string | null {
+  const path = useEditorStore.getState().exportedVideoPath;
+  return path && localFileExists(path) ? path : null;
+}
+
 export default function ExportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -106,7 +115,14 @@ export default function ExportScreen() {
   // 先行 export の finally が後続の入力 PNG を消し、overlay 欠落や失敗につながる。
   const exportInProgressRef = useRef(false);
   const [progress, setProgress] = useState(0);
-  const [outputPath, setOutputPath] = useState<string | null>(null);
+  // SwimHub へ送るためにログインして画面が作り直されたときは、書き出し済みの動画を引き継ぐ
+  // (ログイン画面に移ると (app) が作り直されるので、ログインせずに戻ったゲストも引き継ぐ。
+  //  印は書き出し画面以外の (app) の画面に移ると AuthGate が消す)
+  const [restoredOutputPath] = useState(() => restorableExportedVideoPath());
+  const [outputPath, setOutputPath] = useState<string | null>(restoredOutputPath);
+  useEffect(() => {
+    useEditorStore.getState().setExportedVideoPath(null);
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   // --- Ad state ---
@@ -116,7 +132,8 @@ export default function ExportScreen() {
   const adControllerRef = useRef<RewardedAdController | null>(null);
   const adUnsubscribeRef = useRef<(() => void) | null>(null);
   const [adState, setAdState] = useState<AdState>("idle");
-  const [adRewardEarned, setAdRewardEarned] = useState(false);
+  // 引き継いだ動画は広告の視聴も済んでいる
+  const [adRewardEarned, setAdRewardEarned] = useState(restoredOutputPath !== null);
   // 広告を出せない（読み込み失敗・SDK なし）→ 保存を止めずに通す
   const [adUnavailable, setAdUnavailable] = useState(false);
   // ユーザーが「広告を見て保存」を選んだ（読み込み完了次第表示してよい）
@@ -670,11 +687,13 @@ export default function ExportScreen() {
   }, [outputPath]);
 
   const handleDone = useCallback(async () => {
+    useEditorStore.getState().setExportedVideoPath(null);
     await cleanupExportFiles(outputPath, capturedSummaryUri);
     router.back();
   }, [router, outputPath, capturedSummaryUri]);
 
   const progressPercent = Math.round(progress * 100);
+  const handoff = useSwimHubHandoff(outputPath);
 
   // The hidden view-shot capture view is only needed for the legacy (non-Skia)
   // summary path; with USE_SKIA_SUMMARY the summary is rendered headlessly, so
@@ -857,6 +876,29 @@ export default function ExportScreen() {
               <Text style={styles.shareBtnText}>{t("exportScreen.share")}</Text>
             </Pressable>
           </View>
+          {/* SwimHub へ送る。要求 (SwimHub からの計測依頼) があるときは「戻って反映」だけ出す */}
+          {handoff.uploadPercent !== null ? (
+            <Text style={styles.handoffProgress}>
+              {t("handoff.uploading", { percent: handoff.uploadPercent })}
+            </Text>
+          ) : (
+            <View style={styles.handoffSection}>
+              <Pressable
+                style={[styles.handoffBtn, handoff.busy && styles.exportBtnDisabled]}
+                onPress={handoff.send}
+                disabled={handoff.busy}
+              >
+                <Text style={styles.handoffBtnText}>
+                  {handoff.hasMeasureRequest
+                    ? t("handoff.returnToSwimHub")
+                    : t("handoff.sendToSwimHub")}
+                </Text>
+              </Pressable>
+              {!handoff.hasMeasureRequest && (
+                <Text style={styles.handoffHint}>{t("handoff.sendToSwimHubHint")}</Text>
+              )}
+            </View>
+          )}
           <Pressable style={styles.doneBtn} onPress={handleDone}>
             <Text style={styles.doneBtnText}>{t("common.done")}</Text>
           </Pressable>
@@ -906,6 +948,17 @@ export default function ExportScreen() {
           </View>
         </View>
       </Modal>
+
+      <HandoffSheetModal
+        sheet={handoff.sheet}
+        hasMeasureRequest={handoff.hasMeasureRequest}
+        onClose={handoff.closeSheet}
+        onLogin={handoff.login}
+        onReturnWithoutLogin={handoff.returnWithoutLogin}
+        onUpgrade={handoff.upgrade}
+        onSendWithoutVideo={handoff.sendWithoutVideo}
+        onRetry={handoff.retry}
+      />
     </View>
   );
 }
@@ -1076,6 +1129,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: colors.text,
+  },
+  handoffSection: {
+    width: "100%",
+    gap: spacing.xs,
+    alignItems: "center",
+  },
+  handoffBtn: {
+    width: "100%",
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+  },
+  handoffBtnText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.white,
+  },
+  handoffHint: {
+    fontSize: fontSize.xs,
+    color: colors.muted,
+    textAlign: "center",
+  },
+  handoffProgress: {
+    fontSize: fontSize.sm,
+    color: colors.text,
+    fontWeight: "600",
   },
   doneBtn: {
     paddingVertical: spacing.md,

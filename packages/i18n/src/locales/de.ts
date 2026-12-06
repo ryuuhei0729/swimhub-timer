@@ -660,6 +660,29 @@ const de: TranslationShape = {
     copyright: "© {{year}} SwimHub Timer. Alle Rechte vorbehalten.",
     lastUpdated: "Zuletzt aktualisiert: {{date}}",
   },
+  // SwimHub との計測結果の受け渡し
+  handoff: {
+    sendToSwimHub: "An SwimHub senden",
+    sendToSwimHubHint: "Wettkampf und Disziplin in SwimHub auswählen und speichern",
+    returnToSwimHub: "Zurück zu SwimHub und übernehmen",
+    loginRequiredTitle: "Anmeldung erforderlich",
+    loginRequiredMessage: "Zum Senden an SwimHub melden Sie sich mit demselben Konto wie in SwimHub an",
+    login: "Anmelden",
+    returnWithoutLogin: "Ohne Anmeldung zurück",
+    premiumVideoTitle: "Videoanhänge sind eine Premium-Funktion",
+    premiumVideoMessage: "Zeiten und Zwischenzeiten können Sie kostenlos an SwimHub senden",
+    upgradeToPremium: "Auf Premium upgraden",
+    sendWithoutVideo: "Ohne Video senden",
+    premiumNotReflected: "Premium wurde noch nicht übernommen. Senden Sie ohne Video oder versuchen Sie es in Kürze erneut",
+    videoTooLarge: "Das Video ist zu groß zum Anhängen (max. 200 MB und 10 Minuten). Sie können ohne Video senden",
+    uploading: "Video wird hochgeladen… {{percent}} %",
+    uploadFailed: "Senden an SwimHub fehlgeschlagen",
+    retry: "Erneut versuchen",
+    accountCannotSend: "Mit diesem Konto kann nicht gesendet werden",
+    swimHubNotInstalled: "Die SwimHub-App wurde nicht gefunden. Installieren Sie sie und versuchen Sie es erneut",
+    measuringForSwimHub: "Messung für SwimHub",
+    cancelAndReturn: "Abbrechen und zurück",
+  },
 } as const;
 
 export default de;
