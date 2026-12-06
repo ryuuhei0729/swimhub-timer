@@ -10,6 +10,7 @@ import {
   addCustomerInfoUpdateListener,
 } from "../lib/revenucat";
 import { setPasswordRecoveryPending } from "../lib/passwordRecovery";
+import { clearMeasureRequest } from "../stores/measure-request-store";
 
 export type AuthContextType = TimerMobileAuthContextType;
 
@@ -116,6 +117,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // で通常ログインした際 AuthGate が誤って reset-password へ誘導してしまう。
       setPasswordRecoveryPending(false);
       clearMmkvCaches();
+      // SwimHub からの計測要求は、サインアウトした利用者のものではなくなる
+      clearMeasureRequest();
 
       try {
         const { useEditorStore } = await import("../stores/editor-store");

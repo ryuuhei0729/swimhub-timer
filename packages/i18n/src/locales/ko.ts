@@ -656,6 +656,29 @@ const ko: TranslationShape = {
     copyright: "© {{year}} SwimHub Timer. All rights reserved.",
     lastUpdated: "최종 업데이트: {{date}}",
   },
+  // SwimHub との計測結果の受け渡し
+  handoff: {
+    sendToSwimHub: "SwimHub로 보내기",
+    sendToSwimHubHint: "SwimHub에서 대회와 종목을 선택해 저장합니다",
+    returnToSwimHub: "SwimHub로 돌아가 반영",
+    loginRequiredTitle: "로그인이 필요합니다",
+    loginRequiredMessage: "SwimHub로 보내려면 SwimHub와 같은 계정으로 로그인해야 합니다",
+    login: "로그인",
+    returnWithoutLogin: "로그인하지 않고 돌아가기",
+    premiumVideoTitle: "동영상 첨부는 Premium 회원 전용입니다",
+    premiumVideoMessage: "타임과 스플릿은 무료로 SwimHub에 보낼 수 있습니다",
+    upgradeToPremium: "Premium으로 업그레이드",
+    sendWithoutVideo: "동영상 없이 보내기",
+    premiumNotReflected: "Premium 반영에 시간이 걸리고 있습니다. 동영상 없이 보내거나 잠시 후 다시 시도해 주세요",
+    videoTooLarge: "동영상이 너무 커서 첨부할 수 없습니다 (200MB, 10분까지). 동영상 없이 보낼 수 있습니다",
+    uploading: "동영상 업로드 중… {{percent}}%",
+    uploadFailed: "SwimHub로 보내지 못했습니다",
+    retry: "다시 시도",
+    accountCannotSend: "이 계정으로는 보낼 수 없습니다",
+    swimHubNotInstalled: "SwimHub 앱을 찾을 수 없습니다. 설치한 뒤 다시 시도해 주세요",
+    measuringForSwimHub: "SwimHub에서 측정 중",
+    cancelAndReturn: "취소하고 돌아가기",
+  },
 } as const;
 
 export default ko;

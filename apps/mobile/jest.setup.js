@@ -2,9 +2,16 @@
  * Extend as component tests are implemented. */
 /* eslint-disable @typescript-eslint/no-require-imports */
 
+// 本物の MMKV と同じく、同じ id の createMMKV は同じ中身を共有する。以前は呼び出しごとに
+// 空の Map を返していたため、呼び出しのたびに createMMKV し直す実装 (lib/guest-daily-limit.ts
+// など) では、書いた値が次の読み出しで消えていた (永続化を検証できなかった)。
+// 中身はテストファイルごとに空から始まる (jest のグローバルはファイル単位)。
 jest.mock("react-native-mmkv", () => ({
-  createMMKV: () => {
-    const store = new Map();
+  createMMKV: (config) => {
+    const id = config?.id ?? "mmkv.default";
+    const stores = (globalThis.__mockMmkvStores ??= new Map());
+    if (!stores.has(id)) stores.set(id, new Map());
+    const store = stores.get(id);
     return {
       getString: (k) => store.get(k) ?? undefined,
       set: (k, v) => store.set(k, v),

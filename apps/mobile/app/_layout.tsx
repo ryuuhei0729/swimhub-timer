@@ -16,6 +16,22 @@ import i18n from "../lib/i18n";
 import { localizeAuthError } from "../utils/authErrorLocalizer";
 import { ensureAdsReady } from "../lib/ads/ads-sdk";
 import { checkIsPremium } from "@swimhub-timer/shared";
+import { parseMeasureUrl } from "../lib/handoff/measure-url";
+import { saveMeasureRequest } from "../stores/measure-request-store";
+import { useEditorStore } from "../stores/editor-store";
+import { localFileExists } from "../lib/handoff/local-file";
+
+/**
+ * SwimHub からの計測要求 (swimhubtimer://measure) を検証して保存する。ログイン状態には関係なく
+ * 保存するので、ログイン画面に送られても、ゲストのまま計測を続けても要求は失われない。
+ * 返り値は measure の URL を扱ったかどうか。
+ */
+function receiveMeasureUrl(url: string | null): boolean {
+  if (!url || !url.startsWith("swimhubtimer://measure")) return false;
+  const request = parseMeasureUrl(url);
+  if (request) saveMeasureRequest(request);
+  return true;
+}
 
 /**
  * Completes auth deep links (email confirmation / password reset).
@@ -69,6 +85,7 @@ import { checkIsPremium } from "@swimhub-timer/shared";
  * showed its own error, so alerting again here would double-notify.
  */
 async function completeAuthDeepLink(url: string | null, isColdStart = false): Promise<void> {
+  if (receiveMeasureUrl(url)) return;
   if (!url || !supabase || !url.includes("auth/callback")) return;
   let flaggedRecoveryInThisCall = false;
   try {
@@ -239,6 +256,13 @@ function AuthGate() {
       return;
     }
 
+    // 書き出し完了画面から始めたログインを、ログインせずに書き出し画面以外へ移った (ホームなど) なら、
+    // 引き継ぎ用の動画の記録は捨てる。後で別の経路でログインしても書き出し画面へ押し戻さない。
+    // (ログイン後の書き出し画面への復帰と競合しないよう、ログインしていないときだけ)
+    if (segments[0] === "(app)" && segmentList[1] !== "export" && !user) {
+      useEditorStore.getState().setExportedVideoPath(null);
+    }
+
     // 認証状態が変化したときだけリダイレクトフラグをリセット
     const prevUser = prevAuthStateRef.current.user;
     const prevGuestMode = prevAuthStateRef.current.guestMode;
@@ -258,7 +282,15 @@ function AuthGate() {
       // reset-password 画面へ誘導する (completeAuthDeepLink が事前にフラグを立てる)。
       // 通常はこの分岐に到達する前に上の常時ガードが処理するが、念のため残す。
       redirectDone.current = true;
-      router.replace(passwordRecoveryPending ? "/(auth)/reset-password" : "/(app)");
+      if (passwordRecoveryPending) {
+        router.replace("/(auth)/reset-password");
+      } else {
+        router.replace("/(app)");
+        // 書き出し完了画面のシートからログインに行き、そのログインが成功した場合だけ
+        // (動画が実在するとき)、ホームではなく書き出し完了画面へ戻す
+        const pendingPath = useEditorStore.getState().exportedVideoPath;
+        if (pendingPath && localFileExists(pendingPath)) router.push("/(app)/export");
+      }
     }
   }, [user, isAuthenticated, guestMode, loading, segments, router, passwordRecoveryPending]);
 

@@ -45,6 +45,8 @@ jest.mock("react-i18next", () => ({
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  // timer-handoff: 書き出し画面は paywall からの戻りを useFocusEffect で受ける (この試験では使わない)
+  useFocusEffect: jest.fn(),
 }));
 
 // Premium so ads / guest-limit / watermark branches are all skipped —
