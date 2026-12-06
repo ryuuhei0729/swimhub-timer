@@ -5,7 +5,6 @@ import { useEditorStore } from "@/stores/editor-store";
 import { dispatchVideoExport } from "@/lib/video/export-dispatcher";
 import { renderFinishSummary } from "@/lib/stopwatch/renderer";
 import { useAuth } from "@/hooks/useAuth";
-import { canGuestUseToday, markGuestUsedToday } from "@/lib/guest-daily-limit";
 import { getAvailableResolutions } from "@swimhub-timer/shared";
 
 export function useVideoExport(showWatermark = true) {
@@ -24,29 +23,16 @@ export function useVideoExport(showWatermark = true) {
     isExporting,
     exportProgress,
   } = useEditorStore();
-  const { plan } = useAuth();
+  const { user, plan } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [outputBlob, setOutputBlob] = useState<Blob | null>(null);
   const [limitReached, setLimitReached] = useState(false);
 
+  // Web はゲスト利用なし。ログインしていれば Free・Premium とも回数無制限で書き出せる。
+  // plan はログイン直後の取得中に "guest" のままなので、ログインの有無は user で判定する
   const checkExportAllowed = useCallback(async (): Promise<boolean> => {
-    if (plan === "premium" || plan === "free") return true;
-
-    if (plan === "guest") {
-      return canGuestUseToday("timer");
-    }
-
-    return true;
-  }, [plan]);
-
-  const recordExportUsage = useCallback(async () => {
-    if (plan === "premium" || plan === "free") return;
-
-    if (plan === "guest") {
-      markGuestUsedToday("timer");
-      return;
-    }
-  }, [plan]);
+    return user !== null;
+  }, [user]);
 
   const startExport = useCallback(async () => {
     if (!videoFile || startTime === null) return;
@@ -124,7 +110,6 @@ export function useVideoExport(showWatermark = true) {
       // without wiring up full analytics yet.
       console.info(`[useVideoExport] export completed via '${result.engine}' engine.`);
       setOutputBlob(result.blob);
-      await recordExportUsage();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Export failed");
     } finally {
@@ -145,7 +130,6 @@ export function useVideoExport(showWatermark = true) {
     setIsExporting,
     showWatermark,
     checkExportAllowed,
-    recordExportUsage,
   ]);
 
   const downloadOutput = useCallback(() => {

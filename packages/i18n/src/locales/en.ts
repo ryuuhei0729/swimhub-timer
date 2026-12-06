@@ -321,6 +321,7 @@ const en: TranslationShape = {
     guestLimitHint:
       "Guests can export once per day (resets at midnight JST)",
     guestRegisterHint: "Sign up for unlimited exports!",
+    loginToStart: "Please log in to use SwimHub Timer. Free accounts get unlimited exports.",
     deleteAccount: "Delete Account",
     deleteAccountConfirm:
       "Deleting your account will permanently remove all your data. This action cannot be undone.",

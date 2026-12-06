@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 /**
  * Reviewer C3: this page calls `exportVideoWithStopwatchWebCodecs` directly, bypassing
- * auth/plan/guest-daily-limit checks entirely (see `useVideoExport.ts` for the real,
+ * auth/plan checks entirely (see `useVideoExport.ts` for the real,
  * gated flow). noindex/robots only stop crawlers, not someone who knows the URL — so the
  * page itself must be unreachable in a real production deployment.
  *

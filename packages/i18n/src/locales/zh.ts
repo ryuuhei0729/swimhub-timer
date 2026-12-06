@@ -317,6 +317,7 @@ const zh: TranslationShape = {
     guestLimitHint:
       "访客模式下每日导出次数最多 1 次（日本时间 0 点重置）",
     guestRegisterHint: "注册会员即可无限导出！",
+    loginToStart: "请登录后使用 SwimHub Timer。免费账户也可无限次导出。",
     deleteAccount: "删除账户",
     deleteAccountConfirm:
       "删除账户后，所有数据将被永久删除。此操作无法撤销。",

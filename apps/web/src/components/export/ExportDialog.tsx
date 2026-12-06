@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useEditorStore } from "@/stores/editor-store";
 import { useVideoExport } from "@/hooks/useVideoExport";
 import { Button } from "@/components/ui/button";
@@ -17,11 +17,10 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
 import type { ExportResolution } from "@swimhub-timer/shared";
 import { getAvailableResolutions, shouldShowWatermark } from "@swimhub-timer/shared";
-import { getGuestTodayCount } from "@/lib/guest-daily-limit";
 
 export function ExportDialog() {
   const { t } = useTranslation();
-  const { plan } = useAuth();
+  const { user, plan } = useAuth();
   const { exportSettings, setExportSettings, setStep } = useEditorStore();
   const availableResolutions = getAvailableResolutions(plan);
   const showWatermark = shouldShowWatermark(plan);
@@ -46,14 +45,6 @@ export function ExportDialog() {
   }, [availableResolutions, exportSettings.resolution, setExportSettings]);
 
   const [exportTriggered, setExportTriggered] = useState(false);
-  const remainingExports = useMemo(() => {
-    if (plan === "premium" || plan === "free") return null;
-    if (plan === "guest") {
-      const used = getGuestTodayCount("timer");
-      return Math.max(0, 1 - used);
-    }
-    return null;
-  }, [plan]);
 
   const exportComplete = outputBlob !== null;
 
@@ -105,23 +96,13 @@ export function ExportDialog() {
           </Select>
         </div>
 
-        {/* Remaining exports status */}
-        {plan !== "premium" && remainingExports !== null && !exportComplete && (
-          <p className="text-xs text-muted-foreground text-center">
-            {t("exportScreen.remainingCount", {
-              remaining: remainingExports,
-            })}
-          </p>
-        )}
-
         {/* Limit reached message */}
         {limitReached && (
           <div className="p-3.5 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
             <p className="text-sm text-amber-400">
-              {plan === "guest"
-                ? t("exportScreen.dailyLimitGuest")
-                : t("exportScreen.dailyLimitFree")}
+              {/* 書き出せないのは未ログインのときだけ (Web はゲスト利用なし) */}
+              {user ? t("exportScreen.dailyLimitFree") : t("auth.loginToStart")}
             </p>
           </div>
         )}
