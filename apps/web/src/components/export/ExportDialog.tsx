@@ -96,19 +96,17 @@ export function ExportDialog() {
           </Select>
         </div>
 
-        {/* Limit reached message */}
-        {limitReached && (
+        {/* 書き出せないのは未ログインのときだけ (Web はゲスト利用なし) */}
+        {!user && (
           <div className="p-3.5 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
-            <p className="text-sm text-amber-400">
-              {/* 書き出せないのは未ログインのときだけ (Web はゲスト利用なし) */}
-              {user ? t("exportScreen.dailyLimitFree") : t("auth.loginToStart")}
-            </p>
+            <p className="text-sm text-amber-400">{t("auth.loginToStart")}</p>
           </div>
         )}
 
         {/* Export button / progress / done */}
-        {!isExporting && !outputBlob && !exportTriggered && !limitReached && (
+        {/* 止められた (limitReached) 後に別タブでログインし直したら、もう一度押せるようにする */}
+        {user && !isExporting && !outputBlob && (!exportTriggered || limitReached) && (
           <Button
             onClick={handleExport}
             size="lg"
