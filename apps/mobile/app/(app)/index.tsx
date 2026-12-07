@@ -7,6 +7,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
 import { useEditorStore } from "../../stores/editor-store";
 import { useAuth } from "../../contexts/AuthProvider";
+import { MeasureRequestBanner } from "../../components/handoff/MeasureRequestBanner";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -117,6 +118,8 @@ export default function ImportScreen() {
             </View>
           )}
         </View>
+
+        <MeasureRequestBanner />
 
         {/* Hero message */}
         <View style={styles.heroSection}>

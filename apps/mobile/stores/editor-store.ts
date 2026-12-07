@@ -18,6 +18,7 @@ import {
   type CapturedMark,
   type MarkValidationError,
 } from "../lib/capture/captured-marks";
+import { getMeasureRequest } from "./measure-request-store";
 
 // STOPWATCH_PRESETS is a non-empty literal array (see stopwatch-presets.ts),
 // so the [0] fallback below is always defined.
@@ -52,6 +53,29 @@ export function defaultCardFontSize(videoHeight: number): number {
   return Math.max(1, Math.round(videoHeight * CARD_TIME_FONT_RATIO));
 }
 
+/**
+ * SwimHub からの計測要求に distance があれば、最後のマーク (ゴール) の距離が未入力のときの
+ * 初期値にする (入力済みの距離は上書きしない)。
+ */
+function withRequestedRaceDistance(
+  marks: CapturedMark[],
+  autoId: string | null,
+): { capturedMarks: CapturedMark[]; autoDistanceMarkId: string | null } {
+  const distance = getMeasureRequest()?.distance ?? null;
+  const last = marks[marks.length - 1];
+  // 自動で入れた距離のままのマークが最後でなくなったら、未入力に戻す (手で入れた距離は触らない)
+  let next = marks.map((m) =>
+    m.id === autoId && m !== last && m.distance === distance ? { ...m, distance: null } : m,
+  );
+  let nextAutoId = autoId;
+  const nextLast = next[next.length - 1];
+  if (distance !== null && nextLast && nextLast.distance === null) {
+    next = next.map((m) => (m === nextLast ? { ...m, distance } : m));
+    nextAutoId = nextLast.id;
+  }
+  return { capturedMarks: next, autoDistanceMarkId: nextAutoId };
+}
+
 interface AudioData {
   pcmData: Float32Array;
   sampleRate: number;
@@ -71,6 +95,12 @@ interface EditorState {
   exportSettings: ExportSettings;
   exportProgress: number;
   isExporting: boolean;
+  /**
+   * 書き出し済みの動画。書き出し完了画面から SwimHub へ送るためにログインへ移るとき、
+   * 画面が作り直されても書き出し直さずに済むよう、ここに置く。
+   */
+  exportedVideoPath: string | null;
+  setExportedVideoPath: (path: string | null) => void;
 
   currentVideoTime: number;
   pendingVideoSeek: number | null;
@@ -95,6 +125,8 @@ interface EditorState {
   // Confirming turns them into splitTimes; they stay here so "Edit" can bring
   // them back.
   capturedMarks: CapturedMark[];
+  /** 計測要求の distance を自動で入れたマーク (手で入力し直したら外れる) */
+  autoDistanceMarkId: string | null;
 
   // Which overlay element is currently being edited in the preview. Shared so
   // the Skia preview (StopwatchSkiaOverlay) can defer to the RN editing chrome
@@ -155,6 +187,7 @@ const initialState = {
   exportSettings: { resolution: "1080" as const },
   exportProgress: 0,
   isExporting: false,
+  exportedVideoPath: null as string | null,
   currentVideoTime: 0,
   pendingVideoSeek: null as number | null,
   pendingPause: false,
@@ -165,6 +198,7 @@ const initialState = {
   finishMemo: "",
   designConfirmed: false,
   capturedMarks: [] as CapturedMark[],
+  autoDistanceMarkId: null as string | null,
   timerEditing: false,
   summaryEditing: false,
   timerPreviewBounds: null as Rect | null,
@@ -244,6 +278,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setExportProgress: (progress) => set({ exportProgress: progress }),
   setIsExporting: (exporting) => set({ isExporting: exporting }),
+  setExportedVideoPath: (path) => set({ exportedVideoPath: path }),
 
   setCurrentVideoTime: (time) => set({ currentVideoTime: time }),
   seekVideo: (time) => set({ pendingVideoSeek: time }),
@@ -267,10 +302,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
   },
 
-  setCapturedMarks: (marks) => set({ capturedMarks: sortCapturedMarks(marks) }),
+  setCapturedMarks: (marks) =>
+    set((state) => withRequestedRaceDistance(sortCapturedMarks(marks), state.autoDistanceMarkId)),
 
   setCapturedMarkDistance: (id, distance) =>
     set((state) => ({
+      autoDistanceMarkId: state.autoDistanceMarkId === id ? null : state.autoDistanceMarkId,
       capturedMarks: state.capturedMarks.map((m) => (m.id === id ? { ...m, distance } : m)),
     })),
 
@@ -289,12 +326,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })),
 
   addCapturedMark: (videoTime) =>
-    set((state) => ({
-      capturedMarks: sortCapturedMarks([
-        ...state.capturedMarks,
-        { id: nextCapturedMarkId(), videoTime: Math.max(0, videoTime), distance: null, memo: "" },
-      ]),
-    })),
+    set((state) =>
+      withRequestedRaceDistance(
+        sortCapturedMarks([
+          ...state.capturedMarks,
+          { id: nextCapturedMarkId(), videoTime: Math.max(0, videoTime), distance: null, memo: "" },
+        ]),
+        state.autoDistanceMarkId,
+      ),
+    ),
 
   removeCapturedMark: (id) =>
     set((state) => ({

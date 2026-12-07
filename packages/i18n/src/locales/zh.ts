@@ -654,6 +654,29 @@ const zh: TranslationShape = {
     copyright: "© {{year}} SwimHub Timer. All rights reserved.",
     lastUpdated: "最后更新：{{date}}",
   },
+  // SwimHub との計測結果の受け渡し
+  handoff: {
+    sendToSwimHub: "发送到 SwimHub",
+    sendToSwimHubHint: "在 SwimHub 中选择比赛和项目后保存",
+    returnToSwimHub: "返回 SwimHub 并应用",
+    loginRequiredTitle: "需要登录",
+    loginRequiredMessage: "要发送到 SwimHub，请使用与 SwimHub 相同的账号登录",
+    login: "登录",
+    returnWithoutLogin: "不登录直接返回",
+    premiumVideoTitle: "添加视频为 Premium 会员专属功能",
+    premiumVideoMessage: "时间和分段可免费发送到 SwimHub",
+    upgradeToPremium: "升级到 Premium",
+    sendWithoutVideo: "不带视频发送",
+    premiumNotReflected: "Premium 的生效需要一些时间。请不带视频发送，或稍后再试",
+    videoTooLarge: "视频过大，无法附加（最大 200MB、10 分钟）。可以不带视频发送",
+    uploading: "正在上传视频… {{percent}}%",
+    uploadFailed: "发送到 SwimHub 失败",
+    retry: "重试",
+    accountCannotSend: "此账号无法发送",
+    swimHubNotInstalled: "未找到 SwimHub 应用。请安装后重试",
+    measuringForSwimHub: "正在为 SwimHub 计时",
+    cancelAndReturn: "取消并返回",
+  },
 } as const;
 
 export default zh;

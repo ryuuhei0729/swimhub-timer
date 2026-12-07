@@ -9,6 +9,7 @@ import { SplitsPanel } from "../../components/splits/SplitsPanel";
 import { MarkAssignPanel } from "../../components/splits/MarkAssignPanel";
 import { AddMarkAtPlayheadBar } from "../../components/splits/AddMarkAtPlayheadBar";
 import { StepBanner, type EditorStep } from "../../components/ui/StepBanner";
+import { MeasureRequestBanner } from "../../components/handoff/MeasureRequestBanner";
 import { useEditorStore } from "../../stores/editor-store";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
 
@@ -52,6 +53,8 @@ export default function EditorScreen() {
 
   return (
     <View style={styles.container}>
+      <MeasureRequestBanner />
+
       {/* Video Preview (top half) */}
       <View style={styles.videoSection}>
         <VideoPlayer />

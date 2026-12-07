@@ -7,6 +7,7 @@ import React from "react";
 import { render, fireEvent, act, waitFor } from "@testing-library/react-native";
 import EditorScreen from "../app/(app)/editor";
 import { useEditorStore } from "../stores/editor-store";
+import { Linking } from "react-native";
 
 const mockT = (key: string) => key;
 jest.mock("react-i18next", () => ({
@@ -87,4 +88,47 @@ it("each step tells how to fine-tune", async () => {
   });
   await fireEvent.press(await screen.findByTestId("signal-confirm"));
   expect(screen.getByText("editor.stepTune")).toBeTruthy();
+});
+
+// timer-handoff Contract B6 / 条件 34: SwimHub からの計測要求があるとき、エディタにも
+// 「SwimHub から計測中・キャンセルして戻る」バナーを出す。キャンセル = 要求を消して returnUrl を開く。
+// 実装前でも既存のテストが落ちないよう、新しいストアはこの describe の中でだけ読み込む。
+describe("計測要求バナー (条件 34)", () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const measureStore = () =>
+    require("../stores/measure-request-store") as typeof import("../stores/measure-request-store");
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  const saveMeasureRequest: typeof import("../stores/measure-request-store").saveMeasureRequest = (r) =>
+    measureStore().saveMeasureRequest(r);
+  const getMeasureRequest = () => measureStore().getMeasureRequest();
+  const clearMeasureRequest = () => measureStore().clearMeasureRequest();
+  const REQUEST_ID = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
+  const RETURN_URL = `swimhub://timer-result/${REQUEST_ID}`;
+  let openURL: jest.SpyInstance;
+
+  beforeEach(() => {
+    clearMeasureRequest();
+    openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  });
+  afterEach(() => {
+    clearMeasureRequest();
+    openURL.mockRestore();
+  });
+
+  it("要求があるとき出て、キャンセルで要求を消して returnUrl を開く", async () => {
+    saveMeasureRequest({ requestId: REQUEST_ID, distance: 100, returnUrl: RETURN_URL });
+    const screen = await render(<EditorScreen />);
+    expect(screen.getByText("handoff.measuringForSwimHub")).toBeTruthy();
+
+    await fireEvent.press(screen.getByText("handoff.cancelAndReturn"));
+
+    expect(getMeasureRequest()).toBeNull();
+    expect(openURL).toHaveBeenCalledWith(RETURN_URL);
+    await waitFor(() => expect(screen.queryByText("handoff.measuringForSwimHub")).toBeNull());
+  });
+
+  it("要求が無ければ出ない", async () => {
+    const screen = await render(<EditorScreen />);
+    expect(screen.queryByText("handoff.measuringForSwimHub")).toBeNull();
+  });
 });

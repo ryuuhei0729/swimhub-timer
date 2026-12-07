@@ -1,5 +1,5 @@
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { act, render, fireEvent } from "@testing-library/react-native";
 import { TextInput } from "react-native";
 import { MarkAssignPanel } from "../components/splits/MarkAssignPanel";
 import { useEditorStore } from "../stores/editor-store";
@@ -265,5 +265,141 @@ describe("MarkAssignPanel memo", () => {
     const s = useEditorStore.getState();
     expect(s.splitTimes.map((x) => x.memo)).toEqual(["ドルフィン5回", "ラスト"]);
     expect(s.finishMemo).toBe("ラスト");
+  });
+});
+
+// timer-handoff Contract B5 / 条件 35: SwimHub からの計測要求に distance があれば、レース距離
+// (最後のマーク = ゴールの距離) の初期値に使う。カメラ計測 (setCapturedMarks) と、読み込んだ動画に
+// 再生位置で足す (addCapturedMark) の両方の入口で確かめる。
+// 実装前でも既存のテストが落ちないよう、新しいストアはこの describe の中でだけ読み込む。
+describe("計測要求の distance をレース距離の初期値にする (条件 35)", () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const measureStore = () =>
+    require("../stores/measure-request-store") as typeof import("../stores/measure-request-store");
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  const REQUEST_ID = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
+
+  beforeEach(() => {
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    measureStore().saveMeasureRequest({
+      requestId: REQUEST_ID,
+      distance: 200,
+      returnUrl: `swimhub://timer-result/${REQUEST_ID}`,
+    });
+  });
+  afterEach(() => measureStore().clearMeasureRequest());
+
+  it("カメラ計測: ゴールの距離欄に distance が入り、途中だけ入力すれば確定できる", async () => {
+    seed([32, 64, 97]);
+    const { getByTestId } = await render(<MarkAssignPanel />);
+    expect(getByTestId("mark-distance-2").props.value).toBe("200");
+
+    await fireEvent.changeText(getByTestId("mark-distance-0"), "50");
+    await fireEvent.changeText(getByTestId("mark-distance-1"), "100");
+    await fireEvent.press(getByTestId("mark-confirm"));
+
+    const s = useEditorStore.getState();
+    expect(s.isFinished).toBe(true);
+    expect(s.raceDistance).toBe(200);
+  });
+
+  /** マークの [動画時刻, 距離] (時刻順) */
+  const marksNow = () =>
+    useEditorStore.getState().capturedMarks.map((m) => [m.videoTime, m.distance] as const);
+
+  it("読み込んだ動画: マークを足すたびに初期値は最後のマークだけに入り、最後でなくなったマークは未入力に戻る", () => {
+    const store = useEditorStore.getState();
+    store.reset();
+    store.setStartTime(2);
+
+    store.addCapturedMark(32);
+    expect(marksNow()).toEqual([[32, 200]]);
+    store.addCapturedMark(64);
+    expect(marksNow()).toEqual([
+      [32, null],
+      [64, 200],
+    ]);
+    store.addCapturedMark(97);
+    expect(marksNow()).toEqual([
+      [32, null],
+      [64, null],
+      [97, 200],
+    ]);
+  });
+
+  it("読み込んだ動画: 途中のマークに距離を入れるだけで確定でき、レース距離は distance", async () => {
+    const store = useEditorStore.getState();
+    store.reset();
+    store.setStartTime(2);
+    store.addCapturedMark(32);
+    store.addCapturedMark(64);
+    store.addCapturedMark(97);
+    const { getByTestId } = await render(<MarkAssignPanel />);
+
+    expect(getByTestId("mark-distance-0").props.value).toBe("");
+    expect(getByTestId("mark-distance-1").props.value).toBe("");
+    expect(getByTestId("mark-distance-2").props.value).toBe("200");
+    await fireEvent.changeText(getByTestId("mark-distance-0"), "50");
+    await fireEvent.changeText(getByTestId("mark-distance-1"), "100");
+    await fireEvent.press(getByTestId("mark-confirm"));
+
+    const s = useEditorStore.getState();
+    expect(s.isFinished).toBe(true);
+    expect(s.raceDistance).toBe(200);
+  });
+
+  it("後のマークを足しても、途中のマークに手で入れた距離は消さない", () => {
+    const store = useEditorStore.getState();
+    store.reset();
+    store.setStartTime(2);
+    store.addCapturedMark(32);
+    const first = useEditorStore.getState().capturedMarks[0]!;
+    store.setCapturedMarkDistance(first.id, 50);
+
+    store.addCapturedMark(64);
+    expect(marksNow()).toEqual([
+      [32, 50],
+      [64, 200],
+    ]);
+  });
+
+  it("初期値と同じ値を手で入れた場合も、手入力として扱って消さない", () => {
+    const store = useEditorStore.getState();
+    store.reset();
+    store.setStartTime(2);
+    store.addCapturedMark(32); // 初期値 200 が入る
+    const first = useEditorStore.getState().capturedMarks[0]!;
+    store.setCapturedMarkDistance(first.id, 200); // 利用者が 200 と入力し直した
+
+    store.addCapturedMark(64);
+    expect(marksNow()).toEqual([
+      [32, 200],
+      [64, 200],
+    ]);
+  });
+
+  it("カメラ計測: まとめて入ったマークでも、初期値はゴールだけ", () => {
+    seed([32, 64, 97]);
+    expect(marksNow()).toEqual([
+      [32, null],
+      [64, null],
+      [97, 200],
+    ]);
+  });
+
+  it("ゴールに入力した距離は、後からマークを足しても初期値で上書きしない", async () => {
+    seed([32, 97]);
+    const { getByTestId } = await render(<MarkAssignPanel />);
+    await fireEvent.changeText(getByTestId("mark-distance-0"), "50");
+    await fireEvent.changeText(getByTestId("mark-distance-1"), "150");
+
+    // ゴールより前の時刻にマークを足す (ゴールは 97s のまま最後)
+    await act(async () => {
+      useEditorStore.getState().addCapturedMark(64);
+    });
+    await fireEvent.changeText(getByTestId("mark-distance-1"), "100");
+    await fireEvent.press(getByTestId("mark-confirm"));
+
+    expect(useEditorStore.getState().raceDistance).toBe(150);
   });
 });

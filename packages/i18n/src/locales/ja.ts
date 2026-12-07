@@ -655,6 +655,29 @@ const ja = {
     copyright: "© {{year}} SwimHub Timer. All rights reserved.",
     lastUpdated: "最終更新: {{date}}",
   },
+  // SwimHub との計測結果の受け渡し
+  handoff: {
+    sendToSwimHub: "SwimHub に送る",
+    sendToSwimHubHint: "SwimHub で大会と種目を選んで保存します",
+    returnToSwimHub: "SwimHub に戻って反映",
+    loginRequiredTitle: "ログインが必要です",
+    loginRequiredMessage: "SwimHub に送るには、SwimHub と同じアカウントでのログインが必要です",
+    login: "ログイン",
+    returnWithoutLogin: "ログインせずに戻る",
+    premiumVideoTitle: "動画の添付は Premium 会員限定です",
+    premiumVideoMessage: "タイムとスプリットは無料で SwimHub に送れます",
+    upgradeToPremium: "Premium にアップグレード",
+    sendWithoutVideo: "動画なしで送る",
+    premiumNotReflected: "Premium の反映に時間がかかっています。動画なしで送るか、しばらくしてからやり直してください",
+    videoTooLarge: "動画が大きすぎるため添付できません (200MB・10分まで)。動画なしで送れます",
+    uploading: "動画をアップロード中… {{percent}}%",
+    uploadFailed: "SwimHub への送信に失敗しました",
+    retry: "やり直す",
+    accountCannotSend: "このアカウントでは送れません",
+    swimHubNotInstalled: "SwimHub アプリが見つかりません。インストールしてからもう一度お試しください",
+    measuringForSwimHub: "SwimHub から計測中",
+    cancelAndReturn: "キャンセルして戻る",
+  },
 } as const;
 
 export default ja;
