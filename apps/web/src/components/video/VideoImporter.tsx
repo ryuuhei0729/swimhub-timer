@@ -69,66 +69,66 @@ export function VideoImporter() {
         </p>
       </div>
 
-      {/* Guest hint */}
+      {/* 未ログイン: Web はゲスト利用なし。読み込み欄の代わりにログインへ案内する */}
       {!user && (
-        <div className="text-center space-y-1">
-          <p className="text-xs text-muted-foreground">
-            {t("auth.guestLimitHint")}
-          </p>
+        <div className="w-full rounded-2xl bg-surface border border-border p-8 flex flex-col items-center gap-4 text-center">
+          <p className="text-sm text-muted-foreground">{t("auth.loginToStart")}</p>
           <Link
             href={`/${locale}/login`}
-            className="text-xs font-medium text-primary hover:underline"
+            className="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
           >
-            {t("auth.guestRegisterHint")}
+            {t("auth.login")}
           </Link>
         </div>
       )}
 
       {/* Drop zone */}
-      <div
-        className={`
-          w-full rounded-2xl p-10 sm:p-14
-          flex flex-col items-center gap-5 cursor-pointer
-          transition-all duration-300
-          ${
-            isDragging
-              ? "bg-primary/5 border-primary/40 border-2 border-dashed glow-cyan"
-              : "bg-surface border border-border hover:border-primary/20 hover:bg-surface-raised"
-          }
-        `}
-        onDrop={onDrop}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onClick={() => inputRef.current?.click()}
-      >
+      {user && (
         <div
           className={`
-            w-14 h-14 rounded-xl flex items-center justify-center
-            transition-colors duration-300
-            ${isDragging ? "bg-primary/10" : "bg-surface-raised"}
+            w-full rounded-2xl p-10 sm:p-14
+            flex flex-col items-center gap-5 cursor-pointer
+            transition-all duration-300
+            ${
+              isDragging
+                ? "bg-primary/5 border-primary/40 border-2 border-dashed glow-cyan"
+                : "bg-surface border border-border hover:border-primary/20 hover:bg-surface-raised"
+            }
           `}
+          onDrop={onDrop}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onClick={() => inputRef.current?.click()}
         >
-          <Upload
-            className={`w-6 h-6 transition-colors duration-300 ${
-              isDragging ? "text-primary" : "text-muted-foreground"
-            }`}
+          <div
+            className={`
+              w-14 h-14 rounded-xl flex items-center justify-center
+              transition-colors duration-300
+              ${isDragging ? "bg-primary/10" : "bg-surface-raised"}
+            `}
+          >
+            <Upload
+              className={`w-6 h-6 transition-colors duration-300 ${
+                isDragging ? "text-primary" : "text-muted-foreground"
+              }`}
+            />
+          </div>
+          <div className="text-center space-y-1.5">
+            <p className="font-medium text-sm">{t("import.dropHere")}</p>
+            <p className="text-xs text-muted-foreground">{t("import.orClickToBrowse")}</p>
+          </div>
+          <span className="text-[11px] text-muted-foreground/60 tracking-wide uppercase">
+            {t("import.supportedFormats")}
+          </span>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,video/x-m4v"
+            className="hidden"
+            onChange={onFileChange}
           />
         </div>
-        <div className="text-center space-y-1.5">
-          <p className="font-medium text-sm">{t("import.dropHere")}</p>
-          <p className="text-xs text-muted-foreground">{t("import.orClickToBrowse")}</p>
-        </div>
-        <span className="text-[11px] text-muted-foreground/60 tracking-wide uppercase">
-          {t("import.supportedFormats")}
-        </span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="video/mp4,video/quicktime,video/webm,video/x-m4v"
-          className="hidden"
-          onChange={onFileChange}
-        />
-      </div>
+      )}
 
       {error && <p className="text-sm text-destructive text-center">{error}</p>}
     </div>

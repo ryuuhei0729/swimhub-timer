@@ -318,6 +318,7 @@ const ja = {
     guestLimitHint:
       "ゲスト利用の場合は1日のエクスポート回数は1回まで（日本時間の0時にリセット）",
     guestRegisterHint: "アカウント登録するとエクスポート無制限に！",
+    loginToStart: "SwimHub Timer を使うにはログインしてください。無料アカウントでもエクスポートは回数無制限です。",
     deleteAccount: "アカウントを削除",
     deleteAccountConfirm:
       "アカウントを削除すると、すべてのデータが完全に削除されます。この操作は取り消せません。",

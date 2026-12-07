@@ -320,6 +320,7 @@ const ko: TranslationShape = {
     guestLimitHint:
       "게스트 이용 시 하루 내보내기 횟수는 1회까지 (일본 시간 0시에 초기화)",
     guestRegisterHint: "회원가입하면 내보내기 무제한!",
+    loginToStart: "SwimHub Timer를 사용하려면 로그인하세요. 무료 계정도 내보내기 횟수 제한이 없습니다.",
     deleteAccount: "계정 삭제",
     deleteAccountConfirm:
       "계정을 삭제하면 모든 데이터가 완전히 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
