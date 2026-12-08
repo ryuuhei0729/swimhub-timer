@@ -199,14 +199,14 @@ importers:
         specifier: ^16.5.0
         version: 16.5.0(expo@58.1.1)(react@19.3.0)
       react-native-mmkv:
-        specifier: ^4.1.2
-        version: 4.2.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+        specifier: ^4.3.2
+        version: 4.3.2(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-nitro-image:
         specifier: 0.15.0
-        version: 0.15.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+        version: 0.15.0(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-nitro-modules:
-        specifier: 0.35.9
-        version: 0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+        specifier: 0.36.5
+        version: 0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-purchases:
         specifier: ^10.16.2
         version: 10.16.2(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -227,7 +227,7 @@ importers:
         version: 6.1.1(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-vision-camera:
         specifier: 5.0.11
-        version: 5.0.11(react-native-nitro-image@0.15.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+        version: 5.0.11(react-native-nitro-image@0.15.0(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: ~0.13.0
         version: 0.13.0(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -7486,8 +7486,8 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-mmkv@4.2.0:
-    resolution: {integrity: sha512-LB1GeqkSJtu33li0nzgvo4W2RbsGfObXgQG2LBmbxfQP3sX+Q13OANoeKnJ1vwU8v4xNn4jWrA4vl3GuOt1/Rw==}
+  react-native-mmkv@4.3.2:
+    resolution: {integrity: sha512-49OAyfkg0/TMWiWELZN6VuVQPZPhizwL4DTmp8b7B1md3dB/s3LH3mGfC3T+lp9W0y/rqxZMEnotLFTIbOAenQ==}
     peerDependencies:
       react: '*'
       react-native: '*'
@@ -7500,8 +7500,8 @@ packages:
       react-native: '*'
       react-native-nitro-modules: '*'
 
-  react-native-nitro-modules@0.35.9:
-    resolution: {integrity: sha512-yCO6eJ85SPPUo4a4an7H5oj6wPCSIT72fbjr5WZ/20n6zswaJ2gNNpnWtg2We0AZwkAOjSqkOJ0Vjc05p6kGiA==}
+  react-native-nitro-modules@0.36.5:
+    resolution: {integrity: sha512-SJby84+hovD70JmQ1fq+56tw3oapJeChehUqXA4Gqjm+ktJhMAcj8LGwoAjStSOUwRaK7czbzBPB0Widj+EDoQ==}
     peerDependencies:
       react: '*'
       react-native: '*'
@@ -17836,19 +17836,19 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
 
-  react-native-mmkv@4.2.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+  react-native-mmkv@4.3.2(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
-      react-native-nitro-modules: 0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-native-nitro-modules: 0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
 
-  react-native-nitro-image@0.15.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+  react-native-nitro-image@0.15.0(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
-      react-native-nitro-modules: 0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-native-nitro-modules: 0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
 
-  react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+  react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
@@ -17901,12 +17901,12 @@ snapshots:
     optionalDependencies:
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
 
-  react-native-vision-camera@5.0.11(react-native-nitro-image@0.15.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+  react-native-vision-camera@5.0.11(react-native-nitro-image@0.15.0(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)
-      react-native-nitro-image: 0.15.0(react-native-nitro-modules@0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
-      react-native-nitro-modules: 0.35.9(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-native-nitro-image: 0.15.0(react-native-nitro-modules@0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-native-nitro-modules: 0.36.5(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
 
   react-native-worklets@0.13.0(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
