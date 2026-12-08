@@ -9,7 +9,6 @@ import {
   type LayoutChangeEvent,
   type ViewStyle,
   type DimensionValue,
-  type FlexAlignType,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useEditorStore } from "../../stores/editor-store";
@@ -871,7 +870,7 @@ function pct(value: number): DimensionValue {
   return `${value * 100}%` as DimensionValue;
 }
 
-function anchorAlignItems(anchor: StopwatchAnchor): FlexAlignType {
+function anchorAlignItems(anchor: StopwatchAnchor): ViewStyle["alignItems"] {
   switch (anchor) {
     case "top-left":
     case "bottom-left":

@@ -8,19 +8,19 @@
       "developmentClient": true,
       "distribution": "internal",
       "ios": {
-        "image": "sdk-55"
+        "image": "sdk-58"
       }
     },
     "preview": {
       "distribution": "internal",
       "ios": {
-        "image": "sdk-55"
+        "image": "sdk-58"
       }
     },
     "production": {
       "autoIncrement": true,
       "ios": {
-        "image": "sdk-55"
+        "image": "sdk-58"
       }
     }
   },

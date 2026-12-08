@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { View, Text, TextInput, StyleSheet, Pressable, Keyboard } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
@@ -58,7 +58,7 @@ export function MarkAssignPanel() {
   // Raw text per mark so partial input like "12." survives re-renders.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
-  const inputRefs = useRef<Record<string, TextInput | null>>({});
+  const inputRefs = useRef<Record<string, ComponentRef<typeof TextInput> | null>>({});
 
   const start = startTime ?? 0;
   // The finish is not a split: plan limits count laps only, like SplitsPanel.

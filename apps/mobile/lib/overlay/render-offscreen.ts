@@ -55,7 +55,7 @@ async function writePng(bytes: Uint8Array, fileName: string): Promise<string> {
   const file = new File(Paths.cache, fileName);
   if (file.exists) file.delete();
   file.create();
-  file.write(bytes);
+  await file.write(bytes);
   return file.uri;
 }
 
@@ -245,7 +245,7 @@ export async function renderTimerSequence(opts: {
   if (!surface) throw new Error("Skia.Surface.MakeOffscreen returned null");
 
   // Yield to the event loop every few frames so the JS thread isn't frozen for
-  // the entire sequence (each frame does a synchronous PNG encode + file write).
+  // the entire sequence (each frame does a synchronous PNG encode and an awaited file write).
   const YIELD_EVERY = 4;
 
   try {
@@ -274,7 +274,7 @@ export async function renderTimerSequence(opts: {
       const name = `ol_${String(i + 1).padStart(5, "0")}.png`;
       const file = new File(dir, name);
       file.create();
-      file.write(bytes);
+      await file.write(bytes);
       onProgress?.(i + 1, total);
       if (i % YIELD_EVERY === 0) {
         await new Promise((resolve) => setTimeout(resolve, 0));

@@ -17,7 +17,7 @@ import {
   type SkCanvas,
   type SkFont,
   type SkPaint,
-  type SkPath,
+  type SkPathBuilder,
   type SkImage,
 } from "@shopify/react-native-skia";
 import type {
@@ -51,7 +51,7 @@ export class SkiaOverlayContext implements OverlayContext {
   private readonly canvas: SkCanvas;
   private readonly typefaces: OverlayTypefaces;
   private readonly fontCache = new Map<string, SkFont>();
-  private path: SkPath = Skia.Path.Make();
+  private path: SkPathBuilder = Skia.PathBuilder.Make();
 
   constructor(canvas: SkCanvas, typefaces: OverlayTypefaces) {
     this.canvas = canvas;
@@ -135,7 +135,7 @@ export class SkiaOverlayContext implements OverlayContext {
   // --- path -------------------------------------------------------------------
 
   beginPath(): void {
-    this.path = Skia.Path.Make();
+    this.path = Skia.PathBuilder.Make();
   }
   moveTo(x: number, y: number): void {
     this.path.moveTo(x, y);
@@ -150,7 +150,7 @@ export class SkiaOverlayContext implements OverlayContext {
     this.path.close();
   }
   fill(): void {
-    this.canvas.drawPath(this.path, this.fillPaint());
+    this.canvas.drawPath(this.path.build(), this.fillPaint());
   }
 
   // --- images -----------------------------------------------------------------
