@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useRef, useMemo, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -146,7 +146,7 @@ export default function ExportScreen() {
   const [limitReached, setLimitReached] = useState(false);
 
   // --- Summary PNG capture ref & URI ---
-  const summaryViewRef = useRef<View>(null);
+  const summaryViewRef = useRef<ComponentRef<typeof View>>(null);
   const [capturedSummaryUri, setCapturedSummaryUri] = useState<string | null>(null);
   const [captureSummaryLayout, setCaptureSummaryLayout] = useState<
     { width: number; height: number } | null
