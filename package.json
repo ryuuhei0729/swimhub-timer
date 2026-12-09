@@ -15,7 +15,7 @@
     "type-check": "turbo type-check",
     "dev:mobile": "pnpm --filter @swimhub-timer/mobile start",
     "android": "expo run:android",
-    "ios": "expo run:ios",
+    "ios": "pnpm --filter @swimhub-timer/mobile ios",
     "deploy:web": "pnpm --filter @swimhub-timer/web run deploy",
     "test": "turbo test",
     "test:shared": "turbo test --filter=@swimhub-timer/shared",
