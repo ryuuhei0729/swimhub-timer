@@ -22,30 +22,17 @@ const STEPS: { key: EditorStep; icon: ComponentProps<typeof Ionicons>["name"] }[
 ];
 
 /**
- * Non-interactive "where am I" header for the editor: a 2-step progress
- * indicator plus a big title/description of what to do right now. Replaces
- * the old tabs so the flow is strictly start → splits.
+ * Non-interactive "where am I" header for the editor: the 2-step progress
+ * indicator (① スタート ── ② スプリット). Pinned above the step content; the
+ * step's title/description ({@link StepGuide}) scrolls with the content.
+ * Replaces the old tabs so the flow is strictly start → splits.
  */
-export function StepBanner({ step, finished = false, startLabel, onEditStart }: Props) {
+export function StepProgress({ step, finished = false }: Pick<Props, "step" | "finished">) {
   const { t } = useTranslation();
   const currentIndex = STEPS.findIndex((s) => s.key === step);
 
-  const title =
-    step === "start"
-      ? t("editor.stepStartTitle")
-      : finished
-        ? t("editor.stepDoneTitle")
-        : t("editor.stepSplitsTitle");
-  const description =
-    step === "start"
-      ? t("editor.stepStartDesc")
-      : finished
-        ? t("editor.stepDoneDesc")
-        : t("editor.stepSplitsDesc");
-
   return (
-    <View style={styles.container} testID={`step-banner-${step}`}>
-      {/* Progress: ① スタート ── ② スプリット */}
+    <View style={styles.progressContainer} testID={`step-banner-${step}`}>
       <View style={styles.progressRow}>
         {STEPS.map((s, index) => {
           const done = index < currentIndex || (finished && index === currentIndex);
@@ -75,7 +62,34 @@ export function StepBanner({ step, finished = false, startLabel, onEditStart }: 
           );
         })}
       </View>
+    </View>
+  );
+}
 
+/**
+ * What to do on the current step (big title + description), plus on step 2
+ * the confirmed start with a way back to step 1. Rendered at the top of the
+ * step's scroll content, so it scrolls away instead of taking fixed space.
+ */
+export function StepGuide({ step, finished = false, startLabel, onEditStart }: Props) {
+  const { t } = useTranslation();
+  const currentIndex = STEPS.findIndex((s) => s.key === step);
+
+  const title =
+    step === "start"
+      ? t("editor.stepStartTitle")
+      : finished
+        ? t("editor.stepDoneTitle")
+        : t("editor.stepSplitsTitle");
+  const description =
+    step === "start"
+      ? t("editor.stepStartDesc")
+      : finished
+        ? t("editor.stepDoneDesc")
+        : t("editor.stepSplitsDesc");
+
+  return (
+    <View style={styles.guideContainer} testID={`step-guide-${step}`}>
       {/* What to do now */}
       <View style={[styles.card, finished && styles.cardDone]}>
         <View style={[styles.iconWrap, finished && styles.iconWrapDone]}>
@@ -122,13 +136,16 @@ export function StepBanner({ step, finished = false, startLabel, onEditStart }: 
 }
 
 const styles = StyleSheet.create({
-  container: {
+  progressContainer: {
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  guideContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
   progressRow: {

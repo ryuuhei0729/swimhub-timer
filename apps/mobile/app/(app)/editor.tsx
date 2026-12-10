@@ -8,7 +8,7 @@ import { SignalDetector } from "../../components/audio/SignalDetector";
 import { SplitsPanel } from "../../components/splits/SplitsPanel";
 import { MarkAssignPanel } from "../../components/splits/MarkAssignPanel";
 import { AddMarkAtPlayheadBar } from "../../components/splits/AddMarkAtPlayheadBar";
-import { StepBanner, type EditorStep } from "../../components/ui/StepBanner";
+import { StepProgress, StepGuide, type EditorStep } from "../../components/ui/StepBanner";
 import { MeasureRequestBanner } from "../../components/handoff/MeasureRequestBanner";
 import { useEditorStore } from "../../stores/editor-store";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
@@ -60,14 +60,9 @@ export default function EditorScreen() {
         <VideoPlayer />
       </View>
 
-      {/* Which step we're on and what to do now (not tappable tabs) */}
-      <StepBanner
-        step={step}
-        finished={isFinished}
-        startLabel={startTime !== null ? formatTime(startTime) : null}
-        // A confirmed result is reopened via its own "Edit" first.
-        onEditStart={isFinished ? undefined : goBackToStart}
-      />
+      {/* Which step we're on (pinned; not tappable tabs). What to do now
+          (StepGuide) scrolls with the step content below. */}
+      <StepProgress step={step} finished={isFinished} />
 
       {/* Tab Content (bottom half).
           ScrollView uses automaticallyAdjustKeyboardInsets so iOS pads the
@@ -75,16 +70,15 @@ export default function EditorScreen() {
           TextInput into view. Android relies on the manifest's
           windowSoftInputMode=adjustResize. */}
       {step === "start" ? (
-        // Scrollable so the confirm button stays reachable on short screens
-        // (the 16:9 video section leaves little room below the tab bar).
-        <ScrollView style={styles.tabContent}>
-          <SignalDetector
-            key={revisingStart ? "revise" : "initial"}
-            startInChangeMode={revisingStart}
-            onConfirm={goToSplits}
-            onCancelChange={revisingStart ? goToSplits : undefined}
-          />
-        </ScrollView>
+        // Scrolls itself, with fine-tune + confirm pinned to the bottom (the
+        // 16:9 video section leaves little room on short screens).
+        <SignalDetector
+          key={revisingStart ? "revise" : "initial"}
+          startInChangeMode={revisingStart}
+          onConfirm={goToSplits}
+          onCancelChange={revisingStart ? goToSplits : undefined}
+          header={<StepGuide step="start" />}
+        />
       ) : (
         <ScrollView
           style={styles.tabContent}
@@ -96,6 +90,13 @@ export default function EditorScreen() {
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           keyboardDismissMode="interactive"
         >
+          <StepGuide
+            step="splits"
+            finished={isFinished}
+            startLabel={startTime !== null ? formatTime(startTime) : null}
+            // A confirmed result is reopened via its own "Edit" first.
+            onEditStart={isFinished ? undefined : goBackToStart}
+          />
           {showMarkAssign ? <MarkAssignPanel /> : <SplitsPanel />}
         </ScrollView>
       )}

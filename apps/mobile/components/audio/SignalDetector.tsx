@@ -1,5 +1,13 @@
-import { useState, useCallback, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert } from "react-native";
+import { useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useEditorStore } from "../../stores/editor-store";
@@ -15,12 +23,23 @@ interface SignalDetectorProps {
   startInChangeMode?: boolean;
   /** Called after leaving "Change" mode without saving. */
   onCancelChange?: () => void;
+  /** Rendered at the top of the scroll content (the step guide). */
+  header?: ReactNode;
 }
+
+/** Frame-level steps for lining the candidate up with the start signal. */
+const TUNE_STEPS = [
+  { label: "-0.1", delta: -0.1 },
+  { label: "-0.01", delta: -0.01 },
+  { label: "+0.01", delta: 0.01 },
+  { label: "+0.1", delta: 0.1 },
+] as const;
 
 export function SignalDetector({
   onConfirm,
   startInChangeMode = false,
   onCancelChange,
+  header,
 }: SignalDetectorProps) {
   const { t } = useTranslation();
   const {
@@ -193,105 +212,125 @@ export function SignalDetector({
   // after leaving "Change" mode shows nothing.
   const isLoading = choosingStart && (isExtracting || isDetecting);
   const loadingMessage = isExtracting ? t("signal.extracting") : t("signal.analyzingStart");
+  // Fine-tune + confirm are pinned to the bottom (like step 2's add bar), so
+  // they stay reachable however far the waveform/guide scrolls.
+  const showConfirmBar = choosingStart && detectedSignalTime !== null;
 
   return (
-    <View style={styles.container}>
-      {/* Loading shown in place. (A full-screen Modal here could make iOS
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={showConfirmBar && styles.scrollInnerWithBar}
+      >
+        {header}
+        <View style={styles.container}>
+          {/* Loading shown in place. (A full-screen Modal here could make iOS
           re-evaluate orientation while the phone is still held sideways
           after filming.) */}
-      {isLoading && (
-        <View style={styles.loadingCard} testID="signal-loading">
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.modalText}>{loadingMessage}</Text>
+          {isLoading && (
+            <View style={styles.loadingCard} testID="signal-loading">
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.modalText}>{loadingMessage}</Text>
+            </View>
+          )}
+
+          {/* 1. Auto detect button (or confirmed status when locked in) */}
+          {isConfirmed ? (
+            <View style={styles.statusCard}>
+              <Text style={styles.statusLabel}>{t("signal.confirmedTime")}</Text>
+              <Text style={styles.statusTime}>{formatTime(startTime)}</Text>
+              <Pressable style={styles.resetBtn} onPress={startEditing} testID="signal-change">
+                <Text style={styles.resetBtnText}>{t("signal.change")}</Text>
+              </Pressable>
+            </View>
+          ) : !isDetecting && audioData ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.autoDetectBtn,
+                pressed && styles.autoDetectBtnPressed,
+              ]}
+              onPress={runAutoDetect}
+              testID="signal-auto-detect-button"
+            >
+              <Ionicons name="scan" size={24} color={colors.primary} />
+              <View>
+                <Text style={styles.autoDetectBtnText}>{t("signal.autoDetect")}</Text>
+                <Text style={styles.autoDetectBtnSub}>{t("signal.autoDetectDesc")}</Text>
+              </View>
+            </Pressable>
+          ) : null}
+
+          {/* Error */}
+          {error && (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {/* 2. Waveform (only while choosing the start) */}
+          {choosingStart && waveformData && audioData && (
+            <WaveformDisplay
+              waveformData={waveformData}
+              duration={audioData.duration}
+              signalTime={detectedSignalTime ?? -1}
+              currentTime={currentVideoTime}
+              onSeek={onWaveformSeek}
+            />
+          )}
+
+          {/* Leave "Change" mode without saving */}
+          {editing && (
+            <Pressable
+              style={styles.cancelEditBtn}
+              onPress={leaveEditing}
+              testID="signal-cancel-change"
+            >
+              <Text style={styles.cancelEditBtnText}>{t("signal.cancelChange")}</Text>
+            </Pressable>
+          )}
         </View>
-      )}
+      </ScrollView>
 
-      {/* 1. Auto detect button (or confirmed status when locked in) */}
-      {isConfirmed ? (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusLabel}>{t("signal.confirmedTime")}</Text>
-          <Text style={styles.statusTime}>{formatTime(startTime)}</Text>
-          <Pressable style={styles.resetBtn} onPress={startEditing} testID="signal-change">
-            <Text style={styles.resetBtnText}>{t("signal.change")}</Text>
-          </Pressable>
-        </View>
-      ) : !isDetecting && audioData ? (
-        <Pressable
-          style={({ pressed }) => [styles.autoDetectBtn, pressed && styles.autoDetectBtnPressed]}
-          onPress={runAutoDetect}
-          testID="signal-auto-detect-button"
-        >
-          <Ionicons name="scan" size={24} color={colors.primary} />
-          <View>
-            <Text style={styles.autoDetectBtnText}>{t("signal.autoDetect")}</Text>
-            <Text style={styles.autoDetectBtnSub}>{t("signal.autoDetectDesc")}</Text>
-          </View>
-        </Pressable>
-      ) : null}
-
-      {/* Error */}
-      {error && (
-        <View style={styles.errorCard}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      {/* 2. Waveform (only while choosing the start) */}
-      {choosingStart && waveformData && audioData && (
-        <WaveformDisplay
-          waveformData={waveformData}
-          duration={audioData.duration}
-          signalTime={detectedSignalTime ?? -1}
-          currentTime={currentVideoTime}
-          onSeek={onWaveformSeek}
-        />
-      )}
-
-      {/* 3. Fine-tune */}
-      {choosingStart && detectedSignalTime !== null && (
-        <View style={styles.tuneSection}>
-          <Text style={styles.tuneLabel}>{t("signal.fineTune")}</Text>
+      {showConfirmBar && (
+        <View style={styles.bar} testID="signal-confirm-bar">
           <View style={styles.tuneRow}>
-            {[
-              { label: "-0.1", delta: -0.1 },
-              { label: "-0.01", delta: -0.01 },
-              { label: "+0.01", delta: 0.01 },
-              { label: "+0.1", delta: 0.1 },
-            ].map(({ label, delta }) => (
-              <Pressable key={label} style={styles.tuneBtn} onPress={() => adjustSignal(delta)}>
+            {TUNE_STEPS.map(({ label, delta }) => (
+              <Pressable
+                key={label}
+                style={styles.tuneBtn}
+                onPress={() => adjustSignal(delta)}
+                testID={`signal-tune-${label}`}
+              >
                 <Text style={styles.tuneBtnText}>{label}</Text>
               </Pressable>
             ))}
           </View>
-        </View>
-      )}
-
-      {/* 4. Candidate time + confirm */}
-      {choosingStart && detectedSignalTime !== null && (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusLabel}>{t("signal.candidateTime")}</Text>
-          <Text style={styles.statusTime}>{formatTime(detectedSignalTime)}</Text>
-          <Pressable style={styles.confirmBtn} onPress={confirmStart} testID="signal-confirm">
+          <Pressable
+            style={({ pressed }) => [styles.confirmBtn, pressed && styles.confirmBtnPressed]}
+            onPress={confirmStart}
+            testID="signal-confirm"
+          >
+            <Ionicons name="flag" size={18} color={colors.white} />
             <Text style={styles.confirmBtnText}>{t("signal.setAsStartPoint")}</Text>
+            <Text style={styles.confirmBtnTime}>{formatTime(detectedSignalTime)}</Text>
           </Pressable>
         </View>
-      )}
-
-      {/* Leave "Change" mode without saving */}
-      {editing && (
-        <Pressable
-          style={styles.cancelEditBtn}
-          onPress={leaveEditing}
-          testID="signal-cancel-change"
-        >
-          <Text style={styles.cancelEditBtnText}>{t("signal.cancelChange")}</Text>
-        </Pressable>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  // Room for the pinned confirm bar (tune row + confirm button).
+  scrollInnerWithBar: {
+    paddingBottom: 170,
+  },
   container: {
     gap: spacing.lg,
     padding: spacing.lg,
@@ -376,18 +415,21 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: "500",
   },
-  tuneSection: {
-    gap: spacing.md,
-  },
-  tuneLabel: {
-    fontSize: fontSize.xs,
-    color: colors.muted,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+  bar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   tuneRow: {
     flexDirection: "row",
     gap: spacing.xs,
+    marginBottom: spacing.sm,
   },
   tuneBtn: {
     flex: 1,
@@ -400,16 +442,28 @@ const styles = StyleSheet.create({
   },
   tuneBtnText: {
     fontSize: fontSize.xs,
-    color: colors.muted,
-    fontWeight: "500",
+    fontFamily: "monospace",
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
   confirmBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
     backgroundColor: colors.primary,
     borderRadius: radius.md,
     paddingVertical: 14,
-    alignItems: "center",
-    alignSelf: "stretch",
-    marginTop: spacing.sm,
+  },
+  confirmBtnPressed: {
+    opacity: 0.85,
+  },
+  confirmBtnTime: {
+    fontSize: fontSize.md,
+    fontFamily: "monospace",
+    fontWeight: "700",
+    color: "rgba(255,255,255,0.85)",
+    fontVariant: ["tabular-nums"],
   },
   cancelEditBtn: {
     borderRadius: radius.md,
@@ -424,8 +478,8 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
   confirmBtnText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: fontSize.md,
+    fontWeight: "700",
     color: colors.white,
   },
 });
