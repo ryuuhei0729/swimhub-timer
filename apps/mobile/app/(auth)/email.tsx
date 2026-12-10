@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ActivityIndicator,
-  Linking,
   StyleSheet,
   Platform,
   KeyboardAvoidingView,
@@ -16,16 +15,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useEmailAuth } from "../../hooks/useEmailAuth";
+import { LegalAgreement } from "../../components/auth/LegalAgreement";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
 import { validatePassword, type PasswordChecks } from "../../utils/validatePassword";
 
 const PASSWORD_MIN_LENGTH = 6;
 
-export default function EmailSignupScreen() {
+type Mode = "signup" | "login";
+
+export default function EmailAuthScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { signUpWithEmail, loading, error: authError, clearError } = useEmailAuth();
+  const { signInWithEmail, signUpWithEmail, loading, error: authError, clearError } = useEmailAuth();
 
+  const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +38,41 @@ export default function EmailSignupScreen() {
   const passwordValidation = useMemo(() => validatePassword(password), [password]);
   const error = localError || authError;
 
-  const handleSubmit = async () => {
+  // メールアドレスは残し、パスワードとエラーは消す
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    setMode(next);
+    setPassword("");
+    setLocalError(null);
+    setConfirmationSent(false);
+    clearError();
+  };
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(auth)/get-started");
+    }
+  };
+
+  const handleLogin = async () => {
+    setLocalError(null);
+    clearError();
+
+    if (!email.trim()) {
+      setLocalError(t("auth.emailPlaceholder"));
+      return;
+    }
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setLocalError(t("auth.errors.passwordTooShort", { minLength: PASSWORD_MIN_LENGTH }));
+      return;
+    }
+
+    await signInWithEmail(email, password);
+  };
+
+  const handleSignup = async () => {
     setLocalError(null);
     clearError();
     setConfirmationSent(false);
@@ -76,14 +113,20 @@ export default function EmailSignupScreen() {
     }
   };
 
+  const tabs: { mode: Mode; label: string; testID: string }[] = [
+    { mode: "login", label: t("auth.emailAuth.tabLogin"), testID: "email-auth-tab-login" },
+    { mode: "signup", label: t("auth.emailAuth.tabSignup"), testID: "email-auth-tab-signup" },
+  ];
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Pressable
           style={styles.backButton}
-          onPress={() => router.back()}
+          onPress={handleBack}
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
+          testID="email-auth-back-button"
         >
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
@@ -93,40 +136,71 @@ export default function EmailSignupScreen() {
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.formContainer}>
-            <Text style={styles.title}>{t("auth.emailSignup")}</Text>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <Text style={styles.title}>{t("auth.emailAuth.title")}</Text>
 
-            {error && (
-              <View style={styles.errorContainer}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            )}
+          <View style={styles.segment}>
+            {tabs.map((tab) => {
+              const selected = mode === tab.mode;
+              return (
+                <Pressable
+                  key={tab.mode}
+                  style={[styles.segmentTab, selected && styles.segmentTabSelected]}
+                  onPress={() => switchMode(tab.mode)}
+                  disabled={loading}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={tab.label}
+                  testID={tab.testID}
+                >
+                  <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-            {confirmationSent && (
-              <View style={styles.confirmationContainer}>
+          {error && (
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {mode === "signup" && confirmationSent ? (
+            <View>
+              <View style={styles.confirmationContainer} testID="signup-confirmation-sent">
                 <Text style={styles.confirmationText}>{t("auth.confirmationSent")}</Text>
               </View>
-            )}
-
+              <Pressable
+                style={styles.submitButton}
+                onPress={() => switchMode("login")}
+                accessibilityRole="button"
+                accessibilityLabel={t("auth.emailAuth.backToLogin")}
+                testID="signup-back-to-login-button"
+              >
+                <Text style={styles.submitButtonText}>{t("auth.emailAuth.backToLogin")}</Text>
+              </Pressable>
+            </View>
+          ) : (
             <View style={styles.form}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>{t("auth.nameLabel")}</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder={t("auth.namePlaceholder")}
-                  placeholderTextColor="#9CA3AF"
-                  value={name}
-                  onChangeText={setName}
-                  autoCapitalize="words"
-                  textContentType="name"
-                  editable={!loading}
-                  accessibilityLabel={t("auth.nameLabel")}
-                />
-              </View>
+              {mode === "signup" && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>{t("auth.nameLabel")}</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t("auth.namePlaceholder")}
+                    placeholderTextColor="#9CA3AF"
+                    value={name}
+                    onChangeText={setName}
+                    autoCapitalize="words"
+                    textContentType="name"
+                    editable={!loading}
+                    accessibilityLabel={t("auth.nameLabel")}
+                    testID="signup-name-input"
+                  />
+                </View>
+              )}
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>{t("auth.email")}</Text>
@@ -142,6 +216,7 @@ export default function EmailSignupScreen() {
                   textContentType="emailAddress"
                   editable={!loading}
                   accessibilityLabel={t("auth.email")}
+                  testID="login-email-input"
                 />
               </View>
 
@@ -156,69 +231,75 @@ export default function EmailSignupScreen() {
                   secureTextEntry
                   autoCapitalize="none"
                   autoComplete="password"
-                  textContentType="newPassword"
+                  textContentType={mode === "signup" ? "newPassword" : "password"}
                   editable={!loading}
                   accessibilityLabel={t("auth.passwordPlaceholder")}
+                  testID="login-password-input"
                 />
-                <PasswordRequirementsList checks={passwordValidation.checks} />
+                {mode === "signup" && <PasswordRequirementsList checks={passwordValidation.checks} />}
               </View>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.submitButton,
-                  loading && styles.submitButtonDisabled,
-                  pressed && !loading && styles.submitButtonPressed,
-                ]}
-                onPress={handleSubmit}
-                disabled={loading || !name || !email || !password}
-                accessibilityRole="button"
-                accessibilityLabel={t("auth.signUp")}
-                accessibilityState={{ busy: loading }}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitButtonText}>{t("auth.signUp")}</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
+              {mode === "login" && (
+                <Pressable
+                  style={styles.forgotPasswordLink}
+                  onPress={() => router.push("/(auth)/forgot-password")}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("auth.forgotPasswordLink")}
+                  testID="login-forgot-password-link"
+                >
+                  <Text style={styles.forgotPasswordLinkText}>{t("auth.forgotPasswordLink")}</Text>
+                </Pressable>
+              )}
 
-          <View style={styles.legalContainer}>
-            <Text style={styles.legalText}>
-              {(() => {
-                const full = t("auth.termsAgree");
-                const terms = t("auth.terms");
-                const privacy = t("privacy.title");
-                const parts = full.split(new RegExp(`(${terms}|${privacy})`));
-                return parts.map((part, i) => {
-                  if (part === terms) {
-                    return (
-                      <Text
-                        key={i}
-                        style={styles.legalLink}
-                        onPress={() => Linking.openURL("https://timer.swim-hub.app/terms")}
-                      >
-                        {terms}
-                      </Text>
-                    );
-                  }
-                  if (part === privacy) {
-                    return (
-                      <Text
-                        key={i}
-                        style={styles.legalLink}
-                        onPress={() => Linking.openURL("https://timer.swim-hub.app/privacy")}
-                      >
-                        {privacy}
-                      </Text>
-                    );
-                  }
-                  return part;
-                });
-              })()}
-            </Text>
-          </View>
+              {mode === "login" ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.submitButton,
+                    loading && styles.submitButtonDisabled,
+                    pressed && !loading && styles.submitButtonPressed,
+                  ]}
+                  onPress={handleLogin}
+                  disabled={loading || !email || !password}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("auth.emailAuth.submitLogin")}
+                  accessibilityState={{ busy: loading }}
+                  testID="login-submit-button"
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitButtonText}>{t("auth.emailAuth.submitLogin")}</Text>
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.submitButton,
+                    loading && styles.submitButtonDisabled,
+                    pressed && !loading && styles.submitButtonPressed,
+                  ]}
+                  onPress={handleSignup}
+                  disabled={loading || !name || !email || !password}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("auth.emailAuth.submitSignup")}
+                  accessibilityState={{ busy: loading }}
+                  testID="signup-submit-button"
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitButtonText}>{t("auth.emailAuth.submitSignup")}</Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {mode === "signup" && (
+            <View style={styles.legalContainer}>
+              <LegalAgreement />
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -275,32 +356,38 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: spacing.xl,
-    justifyContent: "center",
-  },
-  formContainer: {
-    width: "100%",
-    maxWidth: 400,
-    alignSelf: "center",
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    padding: spacing.xl,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
+    paddingBottom: spacing.xl,
   },
   title: {
     fontSize: fontSize.xl,
     fontWeight: "bold",
     color: colors.text,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
+  },
+  segment: {
+    flexDirection: "row",
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radius.md,
+    padding: 3,
+    marginBottom: spacing.lg,
+  },
+  segmentTab: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm + 2,
+  },
+  segmentTabSelected: {
+    backgroundColor: colors.surface,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.muted,
+  },
+  segmentTextSelected: {
+    fontWeight: "700",
+    color: colors.primary,
   },
   errorContainer: {
     backgroundColor: "#FEF2F2",
@@ -316,7 +403,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   confirmationContainer: {
-    backgroundColor: "#EFF6FF",
+    backgroundColor: colors.primaryMuted,
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.lg,
@@ -347,13 +434,21 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     color: colors.text,
   },
+  forgotPasswordLink: {
+    alignSelf: "flex-end",
+    marginTop: -spacing.sm,
+  },
+  forgotPasswordLinkText: {
+    color: colors.primary,
+    fontSize: fontSize.sm,
+    fontWeight: "500",
+  },
   submitButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.lg,
     paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.sm,
   },
   submitButtonDisabled: {
     opacity: 0.5,
@@ -368,16 +463,6 @@ const styles = StyleSheet.create({
   },
   legalContainer: {
     paddingVertical: spacing.xl,
-  },
-  legalText: {
-    fontSize: fontSize.xs,
-    color: "#9CA3AF",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  legalLink: {
-    color: colors.primary,
-    fontWeight: "500",
   },
   requirements: {
     marginTop: spacing.xs,

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, Pressable, Linking, StyleSheet, Image } from "react-native";
+import { useState } from "react";
+import { View, Text, Pressable, StyleSheet, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -8,6 +8,9 @@ import { useGoogleAuth } from "../../hooks/useGoogleAuth";
 import { useAppleAuth } from "../../hooks/useAppleAuth";
 import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
 import { AppleLoginButton } from "../../components/auth/AppleLoginButton";
+import { LastUsedBadge } from "../../components/auth/LastUsedBadge";
+import { LegalAgreement } from "../../components/auth/LegalAgreement";
+import { loadLastLoginMethod, type LoginMethod } from "../../lib/lastLoginMethod";
 import { useMeasureRequest, clearMeasureRequest } from "../../stores/measure-request-store";
 import { openSwimHub } from "../../lib/handoff/open-swimhub";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
@@ -29,17 +32,28 @@ export default function GetStartedScreen() {
     clearError: clearAppleError,
     isAvailable: isAppleAvailable,
   } = useAppleAuth();
-  const [error, setError] = useState<string | null>(null);
+  // MMKV は同期読み出しなので初期値で読む
+  const [lastLoginMethod] = useState<LoginMethod | null>(loadLastLoginMethod);
 
   const isLoading = googleLoading || appleLoading;
+  const displayError = googleError || appleError;
+  // バッジは読み上げ対象外のため、該当ボタンの読み上げラベルに「直近で利用」を含める
+  const a11yLabel = (method: LoginMethod, label: string) =>
+    lastLoginMethod === method ? `${label}, ${t("auth.loginMethod.lastUsed")}` : label;
 
-  const displayError = error || googleError || appleError;
-
-  const handleGoogleSignup = async () => {
-    setError(null);
+  const clearErrors = () => {
     clearGoogleError();
     clearAppleError();
+  };
+
+  const handleGoogle = async () => {
+    clearErrors();
     await signInWithGoogle();
+  };
+
+  const handleApple = async () => {
+    clearErrors();
+    await signInWithApple();
   };
 
   const cancelMeasureRequest = () => {
@@ -48,36 +62,36 @@ export default function GetStartedScreen() {
     void openSwimHub(measureRequest.returnUrl, t("handoff.swimHubNotInstalled"));
   };
 
-  const handleAppleSignup = async () => {
-    setError(null);
-    clearGoogleError();
-    clearAppleError();
-    await signInWithApple();
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.header}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
+        {router.canGoBack() && (
+          <Pressable
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+            testID="get-started-back-button"
+          >
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.content}>
         <View style={styles.titleContainer}>
-          <Image source={require("../../assets/icon.png")} style={styles.appIcon} />
-          <Text style={styles.title}>{t("auth.getStarted.title")}</Text>
-          <Text style={styles.subtitle}>{t("auth.getStarted.subtitle")}</Text>
+          <Image
+            source={require("../../assets/icon.png")}
+            style={styles.appIcon}
+            accessibilityRole="image"
+            accessibilityLabel="SwimHub Timer"
+          />
+          <Text style={styles.title}>{t("auth.entry.title")}</Text>
         </View>
 
         <View style={styles.crossAppNotice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.primary} />
-          <Text style={styles.crossAppNoticeText}>{t("auth.getStarted.crossAppNotice")}</Text>
+          <Text style={styles.crossAppNoticeText}>{t("auth.entry.crossAppNotice")}</Text>
         </View>
 
         {measureRequest && (
@@ -104,101 +118,57 @@ export default function GetStartedScreen() {
 
         <View style={styles.buttonGroup}>
           {isAppleAvailable && (
-            <AppleLoginButton
-              onPress={handleAppleSignup}
-              loading={appleLoading}
-              disabled={isLoading}
-              label={t("auth.getStarted.withApple")}
-            />
+            <View>
+              <AppleLoginButton
+                onPress={handleApple}
+                loading={appleLoading}
+                disabled={isLoading}
+                label={t("auth.entry.withApple")}
+                accessibilityLabel={a11yLabel("apple", t("auth.entry.withApple"))}
+              />
+              {lastLoginMethod === "apple" && <LastUsedBadge testID="login-last-used-apple" />}
+            </View>
           )}
 
-          <GoogleLoginButton
-            onPress={handleGoogleSignup}
-            loading={googleLoading}
-            disabled={isLoading}
-            label={t("auth.getStarted.withGoogle")}
-          />
+          <View>
+            <GoogleLoginButton
+              onPress={handleGoogle}
+              loading={googleLoading}
+              disabled={isLoading}
+              label={t("auth.entry.withGoogle")}
+              accessibilityLabel={a11yLabel("google", t("auth.entry.withGoogle"))}
+            />
+            {lastLoginMethod === "google" && <LastUsedBadge testID="login-last-used-google" />}
+          </View>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.emailButton,
-              isLoading && styles.buttonDisabled,
-              pressed && !isLoading && styles.emailButtonPressed,
-            ]}
-            onPress={() => {
-              setError(null);
-              clearGoogleError();
-              clearAppleError();
-              router.push("/(auth)/email-signup");
-            }}
-            disabled={isLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t("auth.getStarted.withEmail")}
-          >
-            <View style={styles.buttonContent}>
-              <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
-              <Text style={styles.emailButtonText}>{t("auth.getStarted.withEmail")}</Text>
-            </View>
-          </Pressable>
+          <View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.emailButton,
+                isLoading && styles.buttonDisabled,
+                pressed && !isLoading && styles.emailButtonPressed,
+              ]}
+              onPress={() => {
+                clearErrors();
+                router.push("/(auth)/email");
+              }}
+              disabled={isLoading}
+              accessibilityRole="button"
+              accessibilityLabel={a11yLabel("email", t("auth.entry.withEmail"))}
+              testID="login-email-method-button"
+            >
+              <View style={styles.buttonContent}>
+                <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
+                <Text style={styles.emailButtonText}>{t("auth.entry.withEmail")}</Text>
+              </View>
+            </Pressable>
+            {lastLoginMethod === "email" && <LastUsedBadge testID="login-last-used-email" />}
+          </View>
         </View>
       </View>
 
-      <View style={styles.loginRow}>
-        <Text style={styles.loginRowText}>{t("auth.getStarted.haveAccount")}</Text>
-        <Pressable
-          onPress={() => router.push("/(auth)/login-method")}
-          hitSlop={8}
-          accessibilityRole="link"
-          testID="get-started-login-link"
-        >
-          <Text style={styles.loginLinkText}>{t("auth.getStarted.loginLink")}</Text>
-        </Pressable>
-      </View>
-
       <View style={styles.legalContainer}>
-        <Text style={styles.legalText}>
-          {(() => {
-            const full = t("auth.termsAgree");
-            const terms = t("auth.terms");
-            const privacy = t("privacy.title");
-            const tokens = [
-              { text: terms, url: "https://timer.swim-hub.app/terms" },
-              { text: privacy, url: "https://timer.swim-hub.app/privacy" },
-            ];
-            const result: React.ReactNode[] = [];
-            let remaining = full;
-            let key = 0;
-            while (remaining.length > 0) {
-              let earliest = -1;
-              let matched: (typeof tokens)[number] | null = null;
-              for (const token of tokens) {
-                const idx = remaining.indexOf(token.text);
-                if (idx !== -1 && (earliest === -1 || idx < earliest)) {
-                  earliest = idx;
-                  matched = token;
-                }
-              }
-              if (matched === null || earliest === -1) {
-                result.push(remaining);
-                break;
-              }
-              if (earliest > 0) {
-                result.push(remaining.slice(0, earliest));
-              }
-              result.push(
-                <Text
-                  key={key++}
-                  style={styles.legalLink}
-                  onPress={() => Linking.openURL(matched!.url)}
-                >
-                  {matched.text}
-                </Text>,
-              );
-              remaining = remaining.slice(earliest + matched.text.length);
-            }
-            return result;
-          })()}
-        </Text>
+        <LegalAgreement />
       </View>
     </SafeAreaView>
   );
@@ -210,6 +180,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
+    minHeight: 56,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
@@ -226,7 +197,7 @@ const styles = StyleSheet.create({
   },
   titleContainer: {
     alignItems: "center",
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.xl,
   },
   appIcon: {
     width: 180,
@@ -236,11 +207,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "bold",
     color: colors.text,
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: colors.muted,
+    textAlign: "center",
   },
   crossAppNotice: {
     flexDirection: "row",
@@ -321,34 +288,8 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: "600",
   },
-  loginRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-  },
-  loginRowText: {
-    fontSize: fontSize.sm,
-    color: colors.muted,
-  },
-  loginLinkText: {
-    fontSize: fontSize.sm,
-    color: colors.primary,
-    fontWeight: "600",
-  },
   legalContainer: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
-  },
-  legalText: {
-    fontSize: fontSize.xs,
-    color: "#9CA3AF",
-    textAlign: "center",
-    lineHeight: 18,
-  },
-  legalLink: {
-    color: colors.primary,
-    fontWeight: "500",
+    paddingVertical: spacing.lg,
   },
 });

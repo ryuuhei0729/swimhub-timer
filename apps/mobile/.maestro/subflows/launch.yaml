@@ -1,7 +1,8 @@
 # 共通起動サブフロー
 #
-# - SwimHub Timer はログイン必須。未ログインなら get-started の「ログイン」リンク →
-#   メールログインで入る。ログイン成功後の遷移先はナビゲーション状態に依存して揺れるため、
+# - SwimHub Timer はログイン必須。未ログインなら get-started の
+#   「メールアドレスで続ける」→ メール画面 (最初はログイン側) で入る。
+#   ログイン成功後の遷移先はナビゲーション状態に依存して揺れるため、
 #   最後にアプリを再起動してホーム表示に揃える（セッションは維持される）。
 # - 端末ロケールは launchApp の launch arguments (-AppleLanguages / -AppleLocale) で指定する。
 #   expo-localization はこの引数を尊重するため、シミュレータの言語設定を変えなくても
@@ -22,14 +23,12 @@ appId: ${APP_ID}
 - waitForAnimationToEnd:
     timeout: 5000
 
-# 未ログインなら get-started → ログインリンク → email ログイン
+# 未ログインなら get-started → メールアドレスで続ける → ログイン
 - runFlow:
     when:
       visible:
-        id: "get-started-login-link"
+        id: "login-email-method-button"
     commands:
-      - tapOn:
-          id: "get-started-login-link"
       - tapOn:
           id: "login-email-method-button"
       - tapOn:

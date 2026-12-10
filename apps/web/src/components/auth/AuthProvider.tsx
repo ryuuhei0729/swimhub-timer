@@ -122,6 +122,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
     if (error) throw error;
+    // Confirm Email 有効時、登録済みのメールで signUp すると error 無しで identities が空の user が返る
+    if (data?.user && (data.user.identities?.length ?? 0) === 0) {
+      throw new Error("User already registered");
+    }
     return !!data.user;
   }, []);
 
