@@ -1,5 +1,5 @@
-const ANDROID_VERSION = "1.0.0";
-const IOS_VERSION = "2.6.0";
+const ANDROID_VERSION = "1.1.0";
+const IOS_VERSION = "2.7.0";
 const EAS_PROJECT_ID = "f13631fc-c228-4b0f-be19-81e7d73942e9";
 
 // react-native-google-mobile-ads 16.2.2 のドキュメント記載のリスト
@@ -79,11 +79,6 @@ module.exports = () => {
     icon: "./assets/icon.png",
     scheme: "swimhubtimer",
     userInterfaceStyle: "light",
-    splash: {
-      image: "./assets/splash-icon.png",
-      resizeMode: "contain",
-      backgroundColor: "#EFF6FF",
-    },
     ios: {
       runtimeVersion: IOS_VERSION,
       supportsTablet: true,
@@ -142,6 +137,7 @@ module.exports = () => {
         "expo-build-properties",
         {
           ios: {
+            deploymentTarget: "16.4",
             useFrameworks: "static",
             buildReactNativeFromSource: true,
           },
@@ -150,7 +146,7 @@ module.exports = () => {
           },
         },
       ],
-      "./plugins/withFmtFix",
+      "./plugins/withIosPodsDeploymentTarget",
       [
         "react-native-google-mobile-ads",
         {
@@ -166,6 +162,17 @@ module.exports = () => {
       "expo-localization",
       ["expo-screen-orientation", { initialOrientation: "PORTRAIT_UP" }],
       "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          image: "./assets/splash-icon.png",
+          resizeMode: "contain",
+          backgroundColor: "#EFF6FF",
+          // SDK 55 までは top-level の splash を prebuild-config が次の値で扱っていた。見た目を変えない
+          ios: { enableFullScreenImage_legacy: true },
+          android: { imageWidth: 200 },
+        },
+      ],
       "expo-web-browser",
       "expo-apple-authentication",
     ],

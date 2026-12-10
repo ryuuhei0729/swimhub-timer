@@ -15,7 +15,7 @@
     "type-check": "turbo type-check",
     "dev:mobile": "pnpm --filter @swimhub-timer/mobile start",
     "android": "expo run:android",
-    "ios": "expo run:ios",
+    "ios": "pnpm --filter @swimhub-timer/mobile ios",
     "deploy:web": "pnpm --filter @swimhub-timer/web run deploy",
     "test": "turbo test",
     "test:shared": "turbo test --filter=@swimhub-timer/shared",
@@ -26,8 +26,7 @@
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild", "sharp", "unrs-resolver", "@shopify/react-native-skia"],
     "overrides": {
-      "@types/react": "^19.2.14",
-      "react-native-screens": "4.23.0",
+      "@types/react": "^19.3.0",
       "glob@10": "^10.5.0",
       "jsdom": "^26.1.0",
       "tar": "^7.5.21",

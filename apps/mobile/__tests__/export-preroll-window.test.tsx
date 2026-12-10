@@ -72,6 +72,11 @@ jest.mock("../lib/overlay/render-offscreen", () => ({
   deleteTimerSequence: (...args: unknown[]) => mockDeleteTimerSequence(...args),
 }));
 
+// 書き出し完了後のストア評価の依頼 (1秒待ってから expo-store-review を require する) はこのテストの
+// 対象外。本物のままだとテスト終了後に遅延 require が走り、jest -i (CI の turbo 経由では maxWorkers 1)
+// で「Jest environment has been torn down」になって終了コードが 1 になる。exportScreenHarness と同じく止める
+jest.mock("../lib/storeReview", () => ({ requestStoreReviewOnce: jest.fn() }));
+
 const mockExportVideoWithStopwatch = jest.fn();
 
 // Spy-able expo-file-system mock for the pre-roll PNG cleanup in the

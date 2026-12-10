@@ -1,6 +1,5 @@
 /* Mocks for native modules so test files that import them don't crash on load.
  * Extend as component tests are implemented. */
-/* eslint-disable @typescript-eslint/no-require-imports */
 
 // 本物の MMKV と同じく、同じ id の createMMKV は同じ中身を共有する。以前は呼び出しごとに
 // 空の Map を返していたため、呼び出しのたびに createMMKV し直す実装では、書いた値が次の読み出しで

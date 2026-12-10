@@ -2,6 +2,9 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    // expo/tsconfig.base は SDK 58 で jsx を react-jsx に変えた。SDK 55 までの react-native を維持する
+    // (canonical の tsconfig テストがこの値を検証している)。
+    "jsx": "react-native",
     "noUncheckedIndexedAccess": true,
     // extends: "expo/tsconfig.base" は timer 自身の tsconfig.base.json を継承しないため、
     // isolatedModules / forceConsistentCasingInFileNames が欠落していた。直接指定して補う。

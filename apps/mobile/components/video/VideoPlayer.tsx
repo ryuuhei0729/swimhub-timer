@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   video: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   controls: {
     flexDirection: "row",
