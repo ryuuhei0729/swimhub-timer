@@ -1,7 +1,6 @@
 # アカウント画面（プラン機能一覧）
-# ゲストモードのホームにはアカウント導線が無い（ログイン時のみチップ表示）ため、
-# ディープリンク swimhubtimer://account で直接開く。ゲストでもプラン別機能一覧が表示される。
-# 必要な env: APP_ID, LOCALE, REGION, OUTPUT_DIR, DEVICE_TAG
+# ディープリンク swimhubtimer://account で直接開く。
+# 必要な env: APP_ID, LOCALE, REGION, OUTPUT_DIR, DEVICE_TAG, APP_EMAIL, APP_PASSWORD
 appId: ${APP_ID}
 ---
 - runFlow: ../subflows/launch.yaml

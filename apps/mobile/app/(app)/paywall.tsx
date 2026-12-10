@@ -24,7 +24,7 @@ type BillingPeriod = "monthly" | "annual";
 export default function PaywallScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { subscription, refreshSubscription, guestMode, isAuthenticated } = useAuth();
+  const { subscription, refreshSubscription, isAuthenticated } = useAuth();
   const isPremiumActive = checkIsPremium(subscription);
 
   const [loadingOfferings, setLoadingOfferings] = useState(true);
@@ -84,7 +84,7 @@ export default function PaywallScreen() {
 
   // 購入処理
   const handlePurchase = async () => {
-    if (guestMode || !isAuthenticated) {
+    if (!isAuthenticated) {
       router.push("/(auth)/get-started");
       return;
     }
@@ -111,7 +111,7 @@ export default function PaywallScreen() {
 
   // リストア処理
   const handleRestore = async () => {
-    if (guestMode || !isAuthenticated) {
+    if (!isAuthenticated) {
       router.push("/(auth)/get-started");
       return;
     }
@@ -180,7 +180,7 @@ export default function PaywallScreen() {
         )}
 
         {/* プラン比較テーブル */}
-        <PlanComparisonTable currentPlan={getEffectivePlan(subscription, guestMode)} />
+        <PlanComparisonTable currentPlan={getEffectivePlan(subscription)} />
 
         {/* プラン選択 */}
         {!loadingOfferings && !hasPackages && (
@@ -261,40 +261,31 @@ export default function PaywallScreen() {
           )}
         </View>
 
-        {/* 購入ボタン / ゲスト時ログイン CTA */}
-        {guestMode || !isAuthenticated ? (
+        {/* 購入ボタン */}
+        {isAuthenticated && hasPackages && (
           <TouchableOpacity
-            style={styles.loginCtaButton}
-            onPress={() => router.push("/(auth)/get-started")}
+            style={[styles.purchaseButton, purchasing && styles.purchaseButtonDisabled]}
+            onPress={handlePurchase}
+            disabled={purchasing}
           >
-            <Text style={styles.loginCtaButtonText}>{t("paywall.loginToUpgrade")}</Text>
+            {purchasing ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <Text style={styles.purchaseButtonText}>
+                {!hasTrialed ? t("paywall.startTrial") : t("paywall.subscribe")}
+              </Text>
+            )}
           </TouchableOpacity>
-        ) : (
-          hasPackages && (
-            <TouchableOpacity
-              style={[styles.purchaseButton, purchasing && styles.purchaseButtonDisabled]}
-              onPress={handlePurchase}
-              disabled={purchasing}
-            >
-              {purchasing ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.purchaseButtonText}>
-                  {!hasTrialed ? t("paywall.startTrial") : t("paywall.subscribe")}
-                </Text>
-              )}
-            </TouchableOpacity>
-          )
         )}
 
-        {!hasTrialed && !guestMode && isAuthenticated && (
+        {!hasTrialed && isAuthenticated && (
           <Text style={styles.trialNote}>{t("paywall.trialNote")}</Text>
         )}
 
         <Text style={styles.cancelNote}>{t("paywall.cancelNote")}</Text>
 
         {/* リストアボタン */}
-        {!guestMode && isAuthenticated && (
+        {isAuthenticated && (
           <TouchableOpacity
             style={styles.restoreButton}
             onPress={handleRestore}
@@ -538,18 +529,5 @@ const styles = StyleSheet.create({
     color: "#2563EB",
     fontSize: 14,
     fontWeight: "600",
-  },
-  loginCtaButton: {
-    backgroundColor: "#2563EB",
-    height: 52,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  loginCtaButtonText: {
-    color: "#ffffff",
-    fontSize: 17,
-    fontWeight: "bold",
   },
 });

@@ -219,10 +219,7 @@ const ko: TranslationShape = {
     watchAdAndSave: "광고 보고 저장",
     premiumNoAds: "Premium으로 광고 없이 이용",
     adDismissedPrompt: "광고를 끝까지 시청하면 영상을 저장하고 공유할 수 있습니다",
-    dailyLimitGuest:
-      "오늘 내보내기 한도에 도달했습니다. 무료 계정을 만들면 제한 없이 사용할 수 있습니다.",
     dailyLimitFree: "오늘 내보내기 한도에 도달했습니다. Premium에서는 무제한으로 내보낼 수 있습니다.",
-    remainingCount: "오늘 남은 내보내기 횟수: {{remaining}}회",
   },
 
   editor: {
@@ -250,10 +247,6 @@ const ko: TranslationShape = {
     logout: "로그아웃",
     logoutTitle: "로그아웃",
     logoutConfirm: "로그아웃하시겠습니까?",
-    welcome: {
-      getStarted: "바로 시작하기",
-      login: "로그인",
-    },
     getStarted: {
       title: "계정 만들기",
       subtitle: "SwimHub Timer를 시작해 보세요",
@@ -261,6 +254,8 @@ const ko: TranslationShape = {
       withGoogle: "Google로 가입",
       withEmail: "이메일로 가입",
       crossAppNotice: "하나의 계정으로 SwimHub · Scanner · Timer 모든 앱을 이용할 수 있습니다",
+      haveAccount: "이미 계정이 있으신가요?",
+      loginLink: "로그인",
     },
     loginMethod: {
       title: "로그인",
@@ -315,11 +310,6 @@ const ko: TranslationShape = {
     planFree: "Free",
     planPremium: "Premium",
     premiumOnly: "Premium 플랜 전용",
-    continueAsGuest: "로그인 없이 사용해 보기",
-    guestMode: "게스트 이용 중",
-    guestLimitHint:
-      "게스트 이용 시 하루 내보내기 횟수는 1회까지 (일본 시간 0시에 초기화)",
-    guestRegisterHint: "회원가입하면 내보내기 무제한!",
     loginToStart: "SwimHub Timer를 사용하려면 로그인하세요. 무료 계정도 내보내기 횟수 제한이 없습니다.",
     deleteAccount: "계정 삭제",
     deleteAccountConfirm:
@@ -530,7 +520,6 @@ const ko: TranslationShape = {
     cancelNote: "구독은 언제든지 취소할 수 있습니다.\nApp Store 설정에서 관리할 수 있습니다.",
     termsLink: "이용약관",
     privacyLink: "개인정보 처리방침",
-    loginToUpgrade: "로그인하고 업그레이드",
   },
 
   account: {
@@ -549,17 +538,12 @@ const ko: TranslationShape = {
   },
 
   guestExportIndicator: {
-    remainingCount: "오늘 남은 내보내기: {{remaining}}회",
-    register: "계정 등록하기 →",
-    registerLabel: "계정을 등록하고 제한 없이 사용하기",
-    limitReached: "오늘 내보내기 한도에 도달했습니다",
     upsellText: "Premium으로 고화질 · 영상 내 로고 제거 →",
     upsellLabel: "Premium 플랜으로 업그레이드",
     logoOverlay: "영상 내 로고",
   },
 
   planComparison: {
-    columnGuest: "게스트",
     columnFree: "Free",
     columnPremium: "Premium",
     currentPlan: "현재",
@@ -568,19 +552,14 @@ const ko: TranslationShape = {
     featureSplits: "스플릿",
     featureWatermark: "영상 내 로고",
     featureAds: "광고",
-    valueExportGuest: "하루 1회",
     valueExportFree: "무제한",
     valueExportPremium: "무제한",
-    valueResolutionGuest: "720p",
     valueResolutionFree: "720p",
     valueResolutionPremium: "전체 해상도",
-    valueSplitsGuest: "1건",
     valueSplitsFree: "3건",
     valueSplitsPremium: "무제한",
-    valueWatermarkGuest: "있음",
     valueWatermarkFree: "있음",
     valueWatermarkPremium: "없음",
-    valueAdsGuest: "있음",
     valueAdsFree: "있음",
     valueAdsPremium: "없음",
   },
@@ -588,23 +567,18 @@ const ko: TranslationShape = {
   planFeature: {
     title: "플랜 기능",
     export: "내보내기",
-    exportGuestValue: "하루 1회",
     exportFreeValue: "무제한",
     exportPremiumValue: "무제한",
     resolution: "해상도",
-    resolutionGuestValue: "720p",
     resolutionFreeValue: "720p",
     resolutionPremiumValue: "전체 해상도",
     splits: "스플릿",
-    splitsGuestValue: "1건",
     splitsFreeValue: "3건",
     splitsPremiumValue: "무제한",
     watermark: "영상 내 로고",
-    watermarkGuestValue: "있음",
     watermarkFreeValue: "있음",
     watermarkPremiumValue: "없음",
     ads: "광고",
-    adsGuestValue: "있음",
     adsFreeValue: "있음",
     adsPremiumValue: "없음",
   },
@@ -662,10 +636,6 @@ const ko: TranslationShape = {
     sendToSwimHub: "SwimHub로 보내기",
     sendToSwimHubHint: "SwimHub에서 대회와 종목을 선택해 저장합니다",
     returnToSwimHub: "SwimHub로 돌아가 반영",
-    loginRequiredTitle: "로그인이 필요합니다",
-    loginRequiredMessage: "SwimHub로 보내려면 SwimHub와 같은 계정으로 로그인해야 합니다",
-    login: "로그인",
-    returnWithoutLogin: "로그인하지 않고 돌아가기",
     premiumVideoTitle: "동영상 첨부는 Premium 회원 전용입니다",
     premiumVideoMessage: "타임과 스플릿은 무료로 SwimHub에 보낼 수 있습니다",
     upgradeToPremium: "Premium으로 업그레이드",
@@ -679,6 +649,7 @@ const ko: TranslationShape = {
     swimHubNotInstalled: "SwimHub 앱을 찾을 수 없습니다. 설치한 뒤 다시 시도해 주세요",
     measuringForSwimHub: "SwimHub에서 측정 중",
     cancelAndReturn: "취소하고 돌아가기",
+    measureRequestLoginNotice: "SwimHub에서 측정을 요청했습니다. 로그인하면 계속할 수 있습니다",
   },
 } as const;
 

@@ -8,7 +8,6 @@ export default function AuthLayout() {
         contentStyle: { backgroundColor: "#EFF6FF" },
       }}
     >
-      <Stack.Screen name="welcome" />
       <Stack.Screen name="get-started" />
       <Stack.Screen name="login-method" />
       <Stack.Screen name="email-login" />

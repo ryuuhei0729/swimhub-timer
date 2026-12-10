@@ -24,7 +24,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [resolvedForUserId, setResolvedForUserId] = useState<string | null>(null);
   const currentUserIdRef = useRef<string | null>(null);
   currentUserIdRef.current = user?.id ?? null;
-  const [guestMode, setGuestMode] = useState(false);
 
   // RevenueCat SDK 初期化（1回のみ）
   useEffect(() => {
@@ -99,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await logoutRevenueCat();
 
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) {
         await supabase.auth.signOut({ scope: "local" });
       }
@@ -112,7 +111,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } finally {
       setSubscription(null);
-      setGuestMode(false);
       // サインアウト後に stale なリカバリー保留フラグが残ると、次に別アカウント
       // で通常ログインした際 AuthGate が誤って reset-password へ誘導してしまう。
       setPasswordRecoveryPending(false);
@@ -130,14 +128,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   }, []);
 
-  const continueAsGuest = React.useCallback(() => {
-    setGuestMode(true);
-  }, []);
-
   // user が変わったらサブスクリプションを取得 & RevenueCat にログイン
   useEffect(() => {
     if (user) {
-      setGuestMode(false);
       void loadSubscription(user.id);
       loginRevenueCat(user.id);
     } else {
@@ -156,7 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return unsubscribe;
   }, [user, loadSubscription]);
 
-  const subscriptionResolved = guestMode || (!!user && resolvedForUserId === user.id);
+  const subscriptionResolved = !!user && resolvedForUserId === user.id;
 
   const value: AuthContextType = {
     user,
@@ -165,9 +158,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isAuthenticated: !!user,
     subscription,
     subscriptionResolved,
-    guestMode,
     signOut,
-    continueAsGuest,
     refreshSubscription,
   };
 

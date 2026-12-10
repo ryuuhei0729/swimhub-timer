@@ -91,6 +91,7 @@ export default function EmailLoginScreen() {
                   textContentType="emailAddress"
                   editable={!loading}
                   accessibilityLabel={t("auth.email")}
+                  testID="login-email-input"
                 />
               </View>
 
@@ -108,6 +109,7 @@ export default function EmailLoginScreen() {
                   textContentType="password"
                   editable={!loading}
                   accessibilityLabel={t("auth.passwordPlaceholder")}
+                  testID="login-password-input"
                 />
               </View>
 
@@ -121,6 +123,7 @@ export default function EmailLoginScreen() {
                 disabled={loading || !email || !password}
                 accessibilityRole="button"
                 accessibilityLabel={t("auth.signIn")}
+                testID="login-submit-button"
                 accessibilityState={{ busy: loading }}
               >
                 {loading ? (

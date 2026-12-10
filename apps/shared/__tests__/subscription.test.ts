@@ -113,31 +113,33 @@ describe("getEffectivePlan", () => {
     ...overrides,
   });
 
-  it("returns guest in guest mode, whatever the subscription", () => {
-    expect(getEffectivePlan(sub({}), true)).toBe("guest");
-    expect(getEffectivePlan(null, true)).toBe("guest");
+  // トラック1 (ゲスト廃止): getEffectivePlan は subscription だけを受け取り、"guest" を返さない。
+  // UserPlan の "guest" と getMaxSplitCount("guest") などは timer web が使うので残す (上の describe)。
+  it("never returns guest (mobile のゲストは廃止。プランは subscription だけで決まる)", () => {
+    expect(getEffectivePlan(null)).not.toBe("guest");
+    expect(getEffectivePlan(sub({}))).not.toBe("guest");
   });
 
   it("returns free when there is no subscription", () => {
-    expect(getEffectivePlan(null, false)).toBe("free");
+    expect(getEffectivePlan(null)).toBe("free");
   });
 
   it("returns premium for an active or trialing Premium subscription", () => {
-    expect(getEffectivePlan(sub({ status: "active" }), false)).toBe("premium");
-    expect(getEffectivePlan(sub({ status: "trialing" }), false)).toBe("premium");
+    expect(getEffectivePlan(sub({ status: "active" }))).toBe("premium");
+    expect(getEffectivePlan(sub({ status: "trialing" }))).toBe("premium");
   });
 
   it("returns free when plan is premium but the status is not active", () => {
-    expect(getEffectivePlan(sub({ status: "past_due" }), false)).toBe("free");
-    expect(getEffectivePlan(sub({ status: "expired" }), false)).toBe("free");
-    expect(getEffectivePlan(sub({ status: null }), false)).toBe("free");
+    expect(getEffectivePlan(sub({ status: "past_due" }))).toBe("free");
+    expect(getEffectivePlan(sub({ status: "expired" }))).toBe("free");
+    expect(getEffectivePlan(sub({ status: null }))).toBe("free");
   });
 
   it("returns free once premiumExpiresAt has passed", () => {
     const past = new Date(Date.now() - 60_000).toISOString();
     const future = new Date(Date.now() + 86_400_000).toISOString();
-    expect(getEffectivePlan(sub({ premiumExpiresAt: past }), false)).toBe("free");
-    expect(getEffectivePlan(sub({ premiumExpiresAt: future, cancelAtPeriodEnd: true }), false)).toBe(
+    expect(getEffectivePlan(sub({ premiumExpiresAt: past }))).toBe("free");
+    expect(getEffectivePlan(sub({ premiumExpiresAt: future, cancelAtPeriodEnd: true }))).toBe(
       "premium",
     );
   });

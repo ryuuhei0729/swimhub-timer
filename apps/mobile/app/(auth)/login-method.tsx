@@ -120,6 +120,7 @@ export default function LoginMethodScreen() {
               disabled={isLoading}
               accessibilityRole="button"
               accessibilityLabel={a11yLabel("email", t("auth.loginMethod.withEmail"))}
+              testID="login-email-method-button"
             >
               <View style={styles.buttonContent}>
                 <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />

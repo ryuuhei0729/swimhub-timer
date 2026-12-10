@@ -6,7 +6,6 @@ import { Slot, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Font from "expo-font";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch";
 import { AuthProvider, useAuth } from "../contexts/AuthProvider";
 import { supabase } from "../lib/supabase";
 import { extractTokensFromUrl, isEmailOtpLinkType, claimOAuthCode } from "../lib/google-auth";
@@ -18,12 +17,10 @@ import { ensureAdsReady } from "../lib/ads/ads-sdk";
 import { checkIsPremium } from "@swimhub-timer/shared";
 import { parseMeasureUrl } from "../lib/handoff/measure-url";
 import { saveMeasureRequest } from "../stores/measure-request-store";
-import { useEditorStore } from "../stores/editor-store";
-import { localFileExists } from "../lib/handoff/local-file";
 
 /**
  * SwimHub からの計測要求 (swimhubtimer://measure) を検証して保存する。ログイン状態には関係なく
- * 保存するので、ログイン画面に送られても、ゲストのまま計測を続けても要求は失われない。
+ * 保存するので、ログイン画面に送られても要求は失われない。
  * 返り値は measure の URL を扱ったかどうか。
  */
 function receiveMeasureUrl(url: string | null): boolean {
@@ -219,24 +216,30 @@ async function completeAuthDeepLink(url: string | null, isColdStart = false): Pr
 // rendered video. NotoSansJP-Bold is the sans-serif default — its glyph set
 // covers Japanese as well as Latin, which the timer's memo overlay needs.
 // NotoSansMono-Bold is used when the user picks monospace (Latin only).
-// ChakraPetch_700Bold is used for the brand wordmark on the welcome screen.
 // Best-effort: failures fall back to the system font.
 Font.loadAsync({
   "NotoSansJP-Bold": require("../assets/fonts/NotoSansJP-Bold.ttf"),
   "NotoSansMono-Bold": require("../assets/fonts/NotoSansMono-Bold.ttf"),
-  ChakraPetch_700Bold,
 }).catch(() => {});
 
 function AuthGate() {
-  const { user, isAuthenticated, guestMode, loading } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const redirectDone = useRef(false);
-  const prevAuthStateRef = useRef({ user: !!user, guestMode });
+  const prevAuthStateRef = useRef({ user: !!user });
   const passwordRecoveryPending = usePasswordRecoveryPending();
 
   useEffect(() => {
     if (loading) return;
+
+    // 認証状態が変化したときだけリダイレクトフラグをリセット (下の常時ガードが早めに
+    // return しても、認証状態の変化を取りこぼさないよう先に評価する)
+    const prevUser = prevAuthStateRef.current.user;
+    if (prevUser !== !!user) {
+      redirectDone.current = false;
+      prevAuthStateRef.current = { user: !!user };
+    }
 
     const inAuthGroup = segments[0] === "(auth)";
     // segments is a typed tuple keyed to the app's route structure, so its
@@ -256,28 +259,16 @@ function AuthGate() {
       return;
     }
 
-    // 書き出し完了画面から始めたログインを、ログインせずに書き出し画面以外へ移った (ホームなど) なら、
-    // 引き継ぎ用の動画の記録は捨てる。後で別の経路でログインしても書き出し画面へ押し戻さない。
-    // (ログイン後の書き出し画面への復帰と競合しないよう、ログインしていないときだけ)
-    if (segments[0] === "(app)" && segmentList[1] !== "export" && !user) {
-      useEditorStore.getState().setExportedVideoPath(null);
-    }
-
-    // 認証状態が変化したときだけリダイレクトフラグをリセット
-    const prevUser = prevAuthStateRef.current.user;
-    const prevGuestMode = prevAuthStateRef.current.guestMode;
-    if (prevUser !== !!user || prevGuestMode !== guestMode) {
-      redirectDone.current = false;
-      prevAuthStateRef.current = { user: !!user, guestMode };
+    // 常時ガード: 未ログインのまま (auth) 以外へ移ったら get-started へ押し戻す。
+    // 起動後の deep link (measure → /(app)) などで segments が変わるたびに評価する。
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace("/(auth)/get-started");
+      return;
     }
 
     if (redirectDone.current) return;
 
-    if (!isAuthenticated && !guestMode && !inAuthGroup) {
-      // 未認証・非ゲスト・非authグループ → get-started へリダイレクト
-      redirectDone.current = true;
-      router.replace("/(auth)/get-started");
-    } else if (!!user && inAuthGroup) {
+    if (!!user && inAuthGroup) {
       // パスワードリセットリンクで確立したセッションは、通常ログインと違い
       // reset-password 画面へ誘導する (completeAuthDeepLink が事前にフラグを立てる)。
       // 通常はこの分岐に到達する前に上の常時ガードが処理するが、念のため残す。
@@ -286,13 +277,9 @@ function AuthGate() {
         router.replace("/(auth)/reset-password");
       } else {
         router.replace("/(app)");
-        // 書き出し完了画面のシートからログインに行き、そのログインが成功した場合だけ
-        // (動画が実在するとき)、ホームではなく書き出し完了画面へ戻す
-        const pendingPath = useEditorStore.getState().exportedVideoPath;
-        if (pendingPath && localFileExists(pendingPath)) router.push("/(app)/export");
       }
     }
-  }, [user, isAuthenticated, guestMode, loading, segments, router, passwordRecoveryPending]);
+  }, [user, isAuthenticated, loading, segments, router, passwordRecoveryPending]);
 
   if (loading) {
     return (

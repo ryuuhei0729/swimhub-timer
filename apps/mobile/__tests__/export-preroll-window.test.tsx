@@ -49,12 +49,12 @@ jest.mock("expo-router", () => ({
   useFocusEffect: jest.fn(),
 }));
 
-// Premium so ads / guest-limit / watermark branches are all skipped —
+// Premium so ads / watermark branches are all skipped —
 // isolates the assertion to the timer-sequence window computation.
 jest.mock("../contexts/AuthProvider", () => ({
   useAuth: () => ({
+    user: { id: "user-1" },
     subscription: { plan: "premium", status: "active", premiumExpiresAt: null },
-    guestMode: false,
   }),
 }));
 

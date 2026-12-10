@@ -219,11 +219,8 @@ const en: TranslationShape = {
     watchAdAndSave: "Watch ad & save",
     premiumNoAds: "Go ad-free with Premium",
     adDismissedPrompt: "Watch the ad to the end to save and share your video",
-    dailyLimitGuest:
-      "You've reached today's export limit. Create a free account to unlock unlimited exports.",
     dailyLimitFree:
       "You've reached today's export limit. Upgrade to Premium for unlimited exports.",
-    remainingCount: "Remaining exports today: {{remaining}}",
   },
 
   editor: {
@@ -251,10 +248,6 @@ const en: TranslationShape = {
     logout: "Log Out",
     logoutTitle: "Log Out",
     logoutConfirm: "Are you sure you want to log out?",
-    welcome: {
-      getStarted: "Get Started",
-      login: "Log In",
-    },
     getStarted: {
       title: "Create Account",
       subtitle: "Let's get started with SwimHub Timer",
@@ -262,6 +255,8 @@ const en: TranslationShape = {
       withGoogle: "Sign up with Google",
       withEmail: "Sign up with Email",
       crossAppNotice: "One account works across SwimHub, Scanner, and Timer",
+      haveAccount: "Already have an account?",
+      loginLink: "Log in",
     },
     loginMethod: {
       title: "Log In",
@@ -316,11 +311,6 @@ const en: TranslationShape = {
     planFree: "Free",
     planPremium: "Premium",
     premiumOnly: "Premium only",
-    continueAsGuest: "Try without logging in",
-    guestMode: "Guest mode",
-    guestLimitHint:
-      "Guests can export once per day (resets at midnight JST)",
-    guestRegisterHint: "Sign up for unlimited exports!",
     loginToStart: "Please log in to use SwimHub Timer. Free accounts get unlimited exports.",
     deleteAccount: "Delete Account",
     deleteAccountConfirm:
@@ -531,7 +521,6 @@ const en: TranslationShape = {
     cancelNote: "You can cancel your subscription anytime.\nManage it in your App Store settings.",
     termsLink: "Terms of Service",
     privacyLink: "Privacy Policy",
-    loginToUpgrade: "Log In to Upgrade",
   },
 
   account: {
@@ -550,17 +539,12 @@ const en: TranslationShape = {
   },
 
   guestExportIndicator: {
-    remainingCount: "Remaining exports today: {{remaining}}",
-    register: "Create account →",
-    registerLabel: "Create an account to use without limits",
-    limitReached: "You've reached today's export limit",
     upsellText: "Premium: high quality & no logo overlay →",
     upsellLabel: "Upgrade to Premium plan",
     logoOverlay: "Logo overlay",
   },
 
   planComparison: {
-    columnGuest: "Guest",
     columnFree: "Free",
     columnPremium: "Premium",
     currentPlan: "Current",
@@ -569,19 +553,14 @@ const en: TranslationShape = {
     featureSplits: "Splits",
     featureWatermark: "Logo Overlay",
     featureAds: "Ads",
-    valueExportGuest: "1/day",
     valueExportFree: "Unlimited",
     valueExportPremium: "Unlimited",
-    valueResolutionGuest: "720p",
     valueResolutionFree: "720p",
     valueResolutionPremium: "All",
-    valueSplitsGuest: "1",
     valueSplitsFree: "3",
     valueSplitsPremium: "Unlimited",
-    valueWatermarkGuest: "Yes",
     valueWatermarkFree: "Yes",
     valueWatermarkPremium: "No",
-    valueAdsGuest: "Yes",
     valueAdsFree: "Yes",
     valueAdsPremium: "No",
   },
@@ -589,23 +568,18 @@ const en: TranslationShape = {
   planFeature: {
     title: "Plan Features",
     export: "Export",
-    exportGuestValue: "1/day",
     exportFreeValue: "Unlimited",
     exportPremiumValue: "Unlimited",
     resolution: "Resolution",
-    resolutionGuestValue: "720p",
     resolutionFreeValue: "720p",
     resolutionPremiumValue: "All resolutions",
     splits: "Splits",
-    splitsGuestValue: "1",
     splitsFreeValue: "3",
     splitsPremiumValue: "Unlimited",
     watermark: "Logo Overlay",
-    watermarkGuestValue: "Yes",
     watermarkFreeValue: "Yes",
     watermarkPremiumValue: "No",
     ads: "Ads",
-    adsGuestValue: "Yes",
     adsFreeValue: "Yes",
     adsPremiumValue: "No",
   },
@@ -663,10 +637,6 @@ const en: TranslationShape = {
     sendToSwimHub: "Send to SwimHub",
     sendToSwimHubHint: "Choose the meet and event in SwimHub, then save",
     returnToSwimHub: "Return to SwimHub and apply",
-    loginRequiredTitle: "Login required",
-    loginRequiredMessage: "To send to SwimHub, log in with the same account you use in SwimHub",
-    login: "Log in",
-    returnWithoutLogin: "Return without logging in",
     premiumVideoTitle: "Video attachments are a Premium feature",
     premiumVideoMessage: "You can send your times and splits to SwimHub for free",
     upgradeToPremium: "Upgrade to Premium",
@@ -680,6 +650,7 @@ const en: TranslationShape = {
     swimHubNotInstalled: "The SwimHub app was not found. Install it and try again",
     measuringForSwimHub: "Measuring for SwimHub",
     cancelAndReturn: "Cancel and go back",
+    measureRequestLoginNotice: "SwimHub asked you to take a measurement. Log in to continue",
   },
 } as const;
 

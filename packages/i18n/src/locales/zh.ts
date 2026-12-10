@@ -217,10 +217,7 @@ const zh: TranslationShape = {
     watchAdAndSave: "观看广告并保存",
     premiumNoAds: "升级 Premium 免广告",
     adDismissedPrompt: "看完广告即可保存和分享视频",
-    dailyLimitGuest:
-      "已达到今日导出次数。注册免费账户即可无限制使用。",
     dailyLimitFree: "已达到今日导出次数。升级 Premium 可无限导出。",
-    remainingCount: "今日剩余导出次数：{{remaining}}次",
   },
 
   editor: {
@@ -248,10 +245,6 @@ const zh: TranslationShape = {
     logout: "退出登录",
     logoutTitle: "退出登录",
     logoutConfirm: "确定要退出登录吗？",
-    welcome: {
-      getStarted: "立即开始",
-      login: "登录",
-    },
     getStarted: {
       title: "创建账户",
       subtitle: "开始使用 SwimHub Timer",
@@ -259,6 +252,8 @@ const zh: TranslationShape = {
       withGoogle: "使用 Google 创建",
       withEmail: "使用邮箱创建",
       crossAppNotice: "一个账户即可使用 SwimHub、Scanner、Timer 全部应用",
+      haveAccount: "已有账号？",
+      loginLink: "登录",
     },
     loginMethod: {
       title: "登录",
@@ -312,11 +307,6 @@ const zh: TranslationShape = {
     planFree: "Free",
     planPremium: "Premium",
     premiumOnly: "仅限 Premium 套餐",
-    continueAsGuest: "不登录试用",
-    guestMode: "访客使用中",
-    guestLimitHint:
-      "访客模式下每日导出次数最多 1 次（日本时间 0 点重置）",
-    guestRegisterHint: "注册会员即可无限导出！",
     loginToStart: "请登录后使用 SwimHub Timer。免费账户也可无限次导出。",
     deleteAccount: "删除账户",
     deleteAccountConfirm:
@@ -527,7 +517,6 @@ const zh: TranslationShape = {
     cancelNote: "您可随时取消订阅。\n可在 App Store 设置中管理。",
     termsLink: "使用条款",
     privacyLink: "隐私政策",
-    loginToUpgrade: "登录以升级",
   },
 
   account: {
@@ -546,17 +535,12 @@ const zh: TranslationShape = {
   },
 
   guestExportIndicator: {
-    remainingCount: "今日剩余导出：{{remaining}}次",
-    register: "注册账户 →",
-    registerLabel: "注册账户即可无限制使用",
-    limitReached: "已达到今日导出次数",
     upsellText: "Premium 享高清画质 · 视频内无 Logo →",
     upsellLabel: "升级到 Premium 套餐",
     logoOverlay: "视频内 Logo",
   },
 
   planComparison: {
-    columnGuest: "访客",
     columnFree: "Free",
     columnPremium: "Premium",
     currentPlan: "当前",
@@ -565,19 +549,14 @@ const zh: TranslationShape = {
     featureSplits: "分段",
     featureWatermark: "视频内 Logo",
     featureAds: "广告",
-    valueExportGuest: "1次/日",
     valueExportFree: "无限制",
     valueExportPremium: "无限制",
-    valueResolutionGuest: "720p",
     valueResolutionFree: "720p",
     valueResolutionPremium: "全部分辨率",
-    valueSplitsGuest: "1条",
     valueSplitsFree: "3条",
     valueSplitsPremium: "无限制",
-    valueWatermarkGuest: "有",
     valueWatermarkFree: "有",
     valueWatermarkPremium: "无",
-    valueAdsGuest: "有",
     valueAdsFree: "有",
     valueAdsPremium: "无",
   },
@@ -585,23 +564,18 @@ const zh: TranslationShape = {
   planFeature: {
     title: "套餐功能",
     export: "导出",
-    exportGuestValue: "1次/日",
     exportFreeValue: "无限制",
     exportPremiumValue: "无限制",
     resolution: "分辨率",
-    resolutionGuestValue: "720p",
     resolutionFreeValue: "720p",
     resolutionPremiumValue: "全部分辨率",
     splits: "分段",
-    splitsGuestValue: "1条",
     splitsFreeValue: "3条",
     splitsPremiumValue: "无限制",
     watermark: "视频内 Logo",
-    watermarkGuestValue: "有",
     watermarkFreeValue: "有",
     watermarkPremiumValue: "无",
     ads: "广告",
-    adsGuestValue: "有",
     adsFreeValue: "有",
     adsPremiumValue: "无",
   },
@@ -659,10 +633,6 @@ const zh: TranslationShape = {
     sendToSwimHub: "发送到 SwimHub",
     sendToSwimHubHint: "在 SwimHub 中选择比赛和项目后保存",
     returnToSwimHub: "返回 SwimHub 并应用",
-    loginRequiredTitle: "需要登录",
-    loginRequiredMessage: "要发送到 SwimHub，请使用与 SwimHub 相同的账号登录",
-    login: "登录",
-    returnWithoutLogin: "不登录直接返回",
     premiumVideoTitle: "添加视频为 Premium 会员专属功能",
     premiumVideoMessage: "时间和分段可免费发送到 SwimHub",
     upgradeToPremium: "升级到 Premium",
@@ -676,6 +646,7 @@ const zh: TranslationShape = {
     swimHubNotInstalled: "未找到 SwimHub 应用。请安装后重试",
     measuringForSwimHub: "正在为 SwimHub 计时",
     cancelAndReturn: "取消并返回",
+    measureRequestLoginNotice: "SwimHub 请求你进行计时。登录后即可继续",
   },
 } as const;
 

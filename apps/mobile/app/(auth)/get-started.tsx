@@ -8,13 +8,14 @@ import { useGoogleAuth } from "../../hooks/useGoogleAuth";
 import { useAppleAuth } from "../../hooks/useAppleAuth";
 import { GoogleLoginButton } from "../../components/auth/GoogleLoginButton";
 import { AppleLoginButton } from "../../components/auth/AppleLoginButton";
-import { useAuth } from "../../contexts/AuthProvider";
+import { useMeasureRequest, clearMeasureRequest } from "../../stores/measure-request-store";
+import { openSwimHub } from "../../lib/handoff/open-swimhub";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
 
 export default function GetStartedScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { continueAsGuest } = useAuth();
+  const measureRequest = useMeasureRequest();
   const {
     signInWithGoogle,
     loading: googleLoading,
@@ -32,10 +33,6 @@ export default function GetStartedScreen() {
 
   const isLoading = googleLoading || appleLoading;
 
-  const handleContinueAsGuest = () => {
-    continueAsGuest();
-    router.replace("/(app)");
-  };
   const displayError = error || googleError || appleError;
 
   const handleGoogleSignup = async () => {
@@ -43,6 +40,12 @@ export default function GetStartedScreen() {
     clearGoogleError();
     clearAppleError();
     await signInWithGoogle();
+  };
+
+  const cancelMeasureRequest = () => {
+    if (!measureRequest) return;
+    clearMeasureRequest();
+    void openSwimHub(measureRequest.returnUrl, t("handoff.swimHubNotInstalled"));
   };
 
   const handleAppleSignup = async () => {
@@ -76,6 +79,22 @@ export default function GetStartedScreen() {
           <Ionicons name="information-circle-outline" size={16} color={colors.primary} />
           <Text style={styles.crossAppNoticeText}>{t("auth.getStarted.crossAppNotice")}</Text>
         </View>
+
+        {measureRequest && (
+          <View style={styles.measureRequestRow}>
+            <Text style={styles.measureRequestText} testID="get-started-measure-request-notice">
+              {t("handoff.measureRequestLoginNotice")}
+            </Text>
+            <Pressable
+              onPress={cancelMeasureRequest}
+              hitSlop={8}
+              accessibilityRole="button"
+              testID="get-started-measure-request-cancel"
+            >
+              <Text style={styles.measureRequestCancel}>{t("handoff.cancelAndReturn")}</Text>
+            </Pressable>
+          </View>
+        )}
 
         {displayError && (
           <View style={styles.errorContainer}>
@@ -121,22 +140,19 @@ export default function GetStartedScreen() {
               <Text style={styles.emailButtonText}>{t("auth.getStarted.withEmail")}</Text>
             </View>
           </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.guestButton,
-              isLoading && styles.buttonDisabled,
-              pressed && !isLoading && styles.guestButtonPressed,
-            ]}
-            onPress={handleContinueAsGuest}
-            disabled={isLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t("auth.continueAsGuest")}
-            testID="get-started-guest-button"
-          >
-            <Text style={styles.guestButtonText}>{t("auth.continueAsGuest")}</Text>
-          </Pressable>
         </View>
+      </View>
+
+      <View style={styles.loginRow}>
+        <Text style={styles.loginRowText}>{t("auth.getStarted.haveAccount")}</Text>
+        <Pressable
+          onPress={() => router.push("/(auth)/login-method")}
+          hitSlop={8}
+          accessibilityRole="link"
+          testID="get-started-login-link"
+        >
+          <Text style={styles.loginLinkText}>{t("auth.getStarted.loginLink")}</Text>
+        </Pressable>
       </View>
 
       <View style={styles.legalContainer}>
@@ -288,18 +304,38 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.5,
   },
-  guestButton: {
-    paddingVertical: spacing.md,
+  measureRequestRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    marginBottom: spacing.lg,
   },
-  guestButtonPressed: {
-    opacity: 0.6,
-  },
-  guestButtonText: {
-    color: colors.muted,
+  measureRequestText: {
+    flex: 1,
     fontSize: fontSize.sm,
-    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  measureRequestCancel: {
+    fontSize: fontSize.sm,
+    color: colors.primary,
+    fontWeight: "600",
+  },
+  loginRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+  },
+  loginRowText: {
+    fontSize: fontSize.sm,
+    color: colors.muted,
+  },
+  loginLinkText: {
+    fontSize: fontSize.sm,
+    color: colors.primary,
+    fontWeight: "600",
   },
   legalContainer: {
     paddingHorizontal: spacing.xl,

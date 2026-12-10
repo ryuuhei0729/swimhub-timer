@@ -37,8 +37,8 @@ const NUDGES = [
 export function MarkAssignPanel() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { subscription, subscriptionResolved, guestMode } = useAuth();
-  const effectivePlan = getEffectivePlan(subscription, guestMode);
+  const { subscription, subscriptionResolved } = useAuth();
+  const effectivePlan = getEffectivePlan(subscription);
   // Until the plan is known (loading, or the fetch failed), don't block: a
   // missing subscription would otherwise read as "free" and lock Premium users
   // to the free limit.
@@ -303,19 +303,13 @@ export function MarkAssignPanel() {
       {overLimit && (
         <Pressable
           style={styles.limitBanner}
-          onPress={() =>
-            effectivePlan === "guest"
-              ? router.push("/(auth)/get-started")
-              : router.push("/(app)/paywall")
-          }
+          onPress={() => router.push("/(app)/paywall")}
         >
           <Text style={styles.limitBannerText}>
             {t("markAssign.limitExceeded", { max: maxSplits })}
           </Text>
           <Text style={styles.limitBannerLink}>
-            {effectivePlan === "guest"
-              ? t("splits.loginToRecordMore", { max: getMaxSplitCount("free") })
-              : t("splits.upgradeToPremium")}
+            {t("splits.upgradeToPremium")}
           </Text>
         </Pressable>
       )}

@@ -10,10 +10,8 @@ export type PlanFeatureListProps = {
 
 type FeatureItem = {
   labelKey: string;
-  guestValue: string;
   freeValue: string;
   premiumValue: string;
-  guestHighlight: boolean;
   freeHighlight: boolean;
   premiumHighlight: boolean;
 };
@@ -21,59 +19,47 @@ type FeatureItem = {
 const FEATURES: FeatureItem[] = [
   {
     labelKey: "planFeature.export",
-    guestValue: "planFeature.exportGuestValue",
     freeValue: "planFeature.exportFreeValue",
     premiumValue: "planFeature.exportPremiumValue",
-    guestHighlight: false,
     freeHighlight: true,
     premiumHighlight: true,
   },
   {
     labelKey: "planFeature.resolution",
-    guestValue: "planFeature.resolutionGuestValue",
     freeValue: "planFeature.resolutionFreeValue",
     premiumValue: "planFeature.resolutionPremiumValue",
-    guestHighlight: false,
     freeHighlight: false,
     premiumHighlight: true,
   },
   {
     labelKey: "planFeature.splits",
-    guestValue: "planFeature.splitsGuestValue",
     freeValue: "planFeature.splitsFreeValue",
     premiumValue: "planFeature.splitsPremiumValue",
-    guestHighlight: false,
     freeHighlight: true,
     premiumHighlight: true,
   },
   {
     labelKey: "planFeature.watermark",
-    guestValue: "planFeature.watermarkGuestValue",
     freeValue: "planFeature.watermarkFreeValue",
     premiumValue: "planFeature.watermarkPremiumValue",
-    guestHighlight: false,
     freeHighlight: false,
     premiumHighlight: true,
   },
   {
     labelKey: "planFeature.ads",
-    guestValue: "planFeature.adsGuestValue",
     freeValue: "planFeature.adsFreeValue",
     premiumValue: "planFeature.adsPremiumValue",
-    guestHighlight: false,
     freeHighlight: false,
     premiumHighlight: true,
   },
 ];
 
 function getValueKey(feature: FeatureItem, plan: UserPlan): string {
-  if (plan === "guest") return feature.guestValue;
   if (plan === "free") return feature.freeValue;
   return feature.premiumValue;
 }
 
 function isHighlighted(feature: FeatureItem, plan: UserPlan): boolean {
-  if (plan === "guest") return feature.guestHighlight;
   if (plan === "free") return feature.freeHighlight;
   return feature.premiumHighlight;
 }

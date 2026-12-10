@@ -49,10 +49,11 @@ jest.mock("../providers/I18nProvider", () => ({
   I18nProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-// 認証状態はテストごとに変えられる (既定はゲスト)。useAuth は描画時に呼ばれるので、
+// 認証状態はテストごとに変えられる (既定は未ログイン)。useAuth は描画時に呼ばれるので、
 // ファクトリの評価時点で mockLayoutAuth が未初期化でも問題ない。
-const GUEST_LAYOUT_AUTH = { user: null, isAuthenticated: false, guestMode: true, loading: false };
-let mockLayoutAuth: typeof GUEST_LAYOUT_AUTH = GUEST_LAYOUT_AUTH;
+type LayoutAuth = { user: { id: string } | null; isAuthenticated: boolean; loading: boolean };
+const SIGNED_OUT_LAYOUT_AUTH: LayoutAuth = { user: null, isAuthenticated: false, loading: false };
+let mockLayoutAuth: LayoutAuth = SIGNED_OUT_LAYOUT_AUTH;
 jest.mock("../contexts/AuthProvider", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => mockLayoutAuth,
@@ -101,7 +102,7 @@ const setInitialUrl = (Linking as unknown as { __setInitialUrl: (url: string | n
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockLayoutAuth = GUEST_LAYOUT_AUTH;
+  mockLayoutAuth = SIGNED_OUT_LAYOUT_AUTH;
   setInitialUrl(null);
   setPasswordRecoveryPending(false);
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
@@ -236,14 +237,14 @@ describe("RootLayout — swimhubtimer://measure の受信 (条件 33)", () => {
 
   beforeEach(() => measureStore().clearMeasureRequest());
 
-  it("ゲスト: 起動時の URL (cold start) の要求を保存する", async () => {
+  it("トラック1 成功条件 6: 未ログイン: 起動時の URL (cold start) の要求を保存する (get-started へ送られても失われない)", async () => {
     setInitialUrl(MEASURE_URL);
     await render(<RootLayout />);
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
   });
 
-  it("未ログイン (ゲストでもない): 要求を保存する (ログイン画面へ送られても失われない)", async () => {
-    mockLayoutAuth = { ...GUEST_LAYOUT_AUTH, guestMode: false };
+  it("ログイン済み: 起動時の URL (cold start) の要求を保存する", async () => {
+    mockLayoutAuth = { user: { id: "user-1" }, isAuthenticated: true, loading: false };
     setInitialUrl(MEASURE_URL);
     await render(<RootLayout />);
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));

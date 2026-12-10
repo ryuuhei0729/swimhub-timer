@@ -98,24 +98,13 @@ export default function ImportScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Top bar: auth chip */}
         <View style={styles.topBar}>
-          {user ? (
+          {user && (
             <Pressable style={styles.accountChip} onPress={() => router.push("/account")}>
               <Ionicons name="person-circle" size={18} color={colors.primary} />
               <Text style={styles.accountChipText} numberOfLines={1}>
                 {user?.user_metadata?.name || user?.email || t("auth.account")}
               </Text>
             </Pressable>
-          ) : (
-            <View style={styles.guestBar}>
-              <Text style={styles.guestLabel}>{t("auth.guestMode")}</Text>
-              <Pressable
-                style={styles.loginChip}
-                onPress={() => router.push("/(auth)/login-method")}
-              >
-                <Text style={styles.loginChipText}>{t("auth.login")}</Text>
-                <Ionicons name="arrow-forward" size={14} color={colors.white} />
-              </Pressable>
-            </View>
           )}
         </View>
 
@@ -182,14 +171,6 @@ export default function ImportScreen() {
             <Text style={styles.ctaDescription}>{t("import.captureVideoDesc")}</Text>
           </Pressable>
         </View>
-
-        {/* Guest hint */}
-        {!user && (
-          <View style={styles.guestHintRow}>
-            <Text style={styles.guestHintText}>{t("auth.guestLimitHint")}</Text>
-            <Text style={styles.guestHintSub}>{t("auth.guestRegisterHint")}</Text>
-          </View>
-        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -228,30 +209,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.primary,
     flexShrink: 1,
-  },
-  guestBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  guestLabel: {
-    fontSize: fontSize.sm,
-    color: colors.muted,
-    fontWeight: "500",
-  },
-  loginChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.xl,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: 14,
-  },
-  loginChipText: {
-    fontSize: fontSize.md,
-    fontWeight: "600",
-    color: colors.white,
   },
   heroSection: {
     marginBottom: spacing.xl,
@@ -342,20 +299,5 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: "center",
     lineHeight: 16,
-  },
-  guestHintRow: {
-    alignItems: "center",
-    gap: 2,
-    marginBottom: spacing.md,
-  },
-  guestHintText: {
-    fontSize: fontSize.xs,
-    color: colors.muted,
-    textAlign: "center",
-  },
-  guestHintSub: {
-    fontSize: fontSize.xs,
-    color: colors.primary,
-    fontWeight: "500",
   },
 });

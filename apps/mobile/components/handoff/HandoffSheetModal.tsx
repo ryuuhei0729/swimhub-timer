@@ -5,11 +5,7 @@ import { colors, spacing, radius, fontSize } from "../../lib/theme";
 
 interface Props {
   sheet: HandoffSheet | null;
-  /** SwimHub からの計測要求があるとき、ログインのシートに「ログインせずに戻る」を出す */
-  hasMeasureRequest: boolean;
   onClose: () => void;
-  onLogin: () => void;
-  onReturnWithoutLogin: () => void;
   onUpgrade: () => void;
   onSendWithoutVideo: () => void;
   onRetry: () => void;
@@ -37,17 +33,7 @@ export function HandoffSheetModal(props: Props) {
   );
 
   let content: React.ReactNode = null;
-  if (sheet === "login") {
-    content = (
-      <>
-        <Text style={styles.title}>{t("handoff.loginRequiredTitle")}</Text>
-        <Text style={styles.message}>{t("handoff.loginRequiredMessage")}</Text>
-        {primary(t("handoff.login"), props.onLogin)}
-        {props.hasMeasureRequest && secondary(t("handoff.returnWithoutLogin"), props.onReturnWithoutLogin)}
-        {close(t("common.close"))}
-      </>
-    );
-  } else if (sheet === "premium") {
+  if (sheet === "premium") {
     content = (
       <>
         <Text style={styles.title}>{t("handoff.premiumVideoTitle")}</Text>
