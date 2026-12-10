@@ -14,7 +14,7 @@
  * jest では動的 import が ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING_FLAG で必ず失敗し (catch で握られる)、
  * reset が走らない。そのためここでは検証できない (手動の Checklist で確かめる)。
  */
-import React from "react";
+import React, { useEffect } from "react";
 import { act, render } from "@testing-library/react-native";
 import { AuthProvider, useAuth, type AuthContextType } from "../contexts/AuthProvider";
 import { supabase, clearMmkvCaches } from "../lib/supabase";
@@ -71,7 +71,10 @@ const REQUEST = { requestId: ID, distance: 100, returnUrl: `swimhub://timer-resu
 
 let ctx: AuthContextType | null = null;
 function Capture() {
-  ctx = useAuth();
+  const value = useAuth();
+  useEffect(() => {
+    ctx = value;
+  });
   return null;
 }
 async function renderProvider() {
