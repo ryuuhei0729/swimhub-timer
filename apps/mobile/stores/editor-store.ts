@@ -95,12 +95,6 @@ interface EditorState {
   exportSettings: ExportSettings;
   exportProgress: number;
   isExporting: boolean;
-  /**
-   * 書き出し済みの動画。書き出し完了画面から SwimHub へ送るためにログインへ移るとき、
-   * 画面が作り直されても書き出し直さずに済むよう、ここに置く。
-   */
-  exportedVideoPath: string | null;
-  setExportedVideoPath: (path: string | null) => void;
 
   currentVideoTime: number;
   pendingVideoSeek: number | null;
@@ -187,7 +181,6 @@ const initialState = {
   exportSettings: { resolution: "1080" as const },
   exportProgress: 0,
   isExporting: false,
-  exportedVideoPath: null as string | null,
   currentVideoTime: 0,
   pendingVideoSeek: null as number | null,
   pendingPause: false,
@@ -278,7 +271,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setExportProgress: (progress) => set({ exportProgress: progress }),
   setIsExporting: (exporting) => set({ isExporting: exporting }),
-  setExportedVideoPath: (path) => set({ exportedVideoPath: path }),
 
   setCurrentVideoTime: (time) => set({ currentVideoTime: time }),
   seekVideo: (time) => set({ pendingVideoSeek: time }),

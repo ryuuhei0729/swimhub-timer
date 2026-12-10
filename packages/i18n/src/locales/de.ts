@@ -220,11 +220,8 @@ const de: TranslationShape = {
     watchAdAndSave: "Werbung ansehen & speichern",
     premiumNoAds: "Werbefrei mit Premium",
     adDismissedPrompt: "Sehen Sie die Werbung bis zum Ende an, um Ihr Video zu speichern und zu teilen",
-    dailyLimitGuest:
-      "Sie haben das heutige Export-Limit erreicht. Erstellen Sie ein kostenloses Konto für unbegrenzte Exporte.",
     dailyLimitFree:
       "Sie haben das heutige Export-Limit erreicht. Upgraden Sie auf Premium für unbegrenzte Exporte.",
-    remainingCount: "Verbleibende Exporte heute: {{remaining}}",
   },
 
   editor: {
@@ -252,10 +249,6 @@ const de: TranslationShape = {
     logout: "Abmelden",
     logoutTitle: "Abmelden",
     logoutConfirm: "Möchten Sie sich wirklich abmelden?",
-    welcome: {
-      getStarted: "Loslegen",
-      login: "Anmelden",
-    },
     getStarted: {
       title: "Konto erstellen",
       subtitle: "Legen Sie mit SwimHub Timer los",
@@ -263,6 +256,8 @@ const de: TranslationShape = {
       withGoogle: "Mit Google registrieren",
       withEmail: "Mit E-Mail registrieren",
       crossAppNotice: "Ein Konto für alle Apps: SwimHub, Scanner und Timer",
+      haveAccount: "Sie haben bereits ein Konto?",
+      loginLink: "Anmelden",
     },
     loginMethod: {
       title: "Anmelden",
@@ -319,11 +314,6 @@ const de: TranslationShape = {
     planFree: "Free",
     planPremium: "Premium",
     premiumOnly: "Nur Premium",
-    continueAsGuest: "Ohne Anmeldung testen",
-    guestMode: "Gastmodus",
-    guestLimitHint:
-      "Gäste können einmal pro Tag exportieren (Zurücksetzung um Mitternacht JST)",
-    guestRegisterHint: "Registrieren Sie sich für unbegrenzte Exporte!",
     loginToStart: "Bitte melden Sie sich an, um SwimHub Timer zu nutzen. Auch mit einem kostenlosen Konto sind Exporte unbegrenzt.",
     deleteAccount: "Konto löschen",
     deleteAccountConfirm:
@@ -534,7 +524,6 @@ const de: TranslationShape = {
     cancelNote: "Sie können Ihr Abonnement jederzeit kündigen.\nVerwalten Sie es in Ihren App-Store-Einstellungen.",
     termsLink: "Nutzungsbedingungen",
     privacyLink: "Datenschutzerklärung",
-    loginToUpgrade: "Zum Upgraden anmelden",
   },
 
   account: {
@@ -553,17 +542,12 @@ const de: TranslationShape = {
   },
 
   guestExportIndicator: {
-    remainingCount: "Verbleibende Exporte heute: {{remaining}}",
-    register: "Konto erstellen →",
-    registerLabel: "Erstellen Sie ein Konto für unbegrenzte Nutzung",
-    limitReached: "Sie haben das heutige Export-Limit erreicht",
     upsellText: "Premium: hohe Qualität & kein Logo-Overlay →",
     upsellLabel: "Auf Premium-Tarif upgraden",
     logoOverlay: "Logo-Overlay",
   },
 
   planComparison: {
-    columnGuest: "Gast",
     columnFree: "Free",
     columnPremium: "Premium",
     currentPlan: "Aktuell",
@@ -572,19 +556,14 @@ const de: TranslationShape = {
     featureSplits: "Zwischenzeiten",
     featureWatermark: "Logo-Overlay",
     featureAds: "Werbung",
-    valueExportGuest: "1/Tag",
     valueExportFree: "Unbegrenzt",
     valueExportPremium: "Unbegrenzt",
-    valueResolutionGuest: "720p",
     valueResolutionFree: "720p",
     valueResolutionPremium: "Alle",
-    valueSplitsGuest: "1",
     valueSplitsFree: "3",
     valueSplitsPremium: "Unbegrenzt",
-    valueWatermarkGuest: "Ja",
     valueWatermarkFree: "Ja",
     valueWatermarkPremium: "Nein",
-    valueAdsGuest: "Ja",
     valueAdsFree: "Ja",
     valueAdsPremium: "Nein",
   },
@@ -592,23 +571,18 @@ const de: TranslationShape = {
   planFeature: {
     title: "Tarif-Funktionen",
     export: "Export",
-    exportGuestValue: "1/Tag",
     exportFreeValue: "Unbegrenzt",
     exportPremiumValue: "Unbegrenzt",
     resolution: "Auflösung",
-    resolutionGuestValue: "720p",
     resolutionFreeValue: "720p",
     resolutionPremiumValue: "Alle Auflösungen",
     splits: "Zwischenzeiten",
-    splitsGuestValue: "1",
     splitsFreeValue: "3",
     splitsPremiumValue: "Unbegrenzt",
     watermark: "Logo-Overlay",
-    watermarkGuestValue: "Ja",
     watermarkFreeValue: "Ja",
     watermarkPremiumValue: "Nein",
     ads: "Werbung",
-    adsGuestValue: "Ja",
     adsFreeValue: "Ja",
     adsPremiumValue: "Nein",
   },
@@ -666,10 +640,6 @@ const de: TranslationShape = {
     sendToSwimHub: "An SwimHub senden",
     sendToSwimHubHint: "Wettkampf und Disziplin in SwimHub auswählen und speichern",
     returnToSwimHub: "Zurück zu SwimHub und übernehmen",
-    loginRequiredTitle: "Anmeldung erforderlich",
-    loginRequiredMessage: "Zum Senden an SwimHub melden Sie sich mit demselben Konto wie in SwimHub an",
-    login: "Anmelden",
-    returnWithoutLogin: "Ohne Anmeldung zurück",
     premiumVideoTitle: "Videoanhänge sind eine Premium-Funktion",
     premiumVideoMessage: "Zeiten und Zwischenzeiten können Sie kostenlos an SwimHub senden",
     upgradeToPremium: "Auf Premium upgraden",
@@ -683,6 +653,7 @@ const de: TranslationShape = {
     swimHubNotInstalled: "Die SwimHub-App wurde nicht gefunden. Installieren Sie sie und versuchen Sie es erneut",
     measuringForSwimHub: "Messung für SwimHub",
     cancelAndReturn: "Abbrechen und zurück",
+    measureRequestLoginNotice: "SwimHub hat Sie um eine Messung gebeten. Melden Sie sich an, um fortzufahren",
   },
 } as const;
 

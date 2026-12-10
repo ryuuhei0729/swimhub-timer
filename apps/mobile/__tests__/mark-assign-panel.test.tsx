@@ -17,11 +17,9 @@ jest.mock("expo-router", () => ({
 let mockAuth: {
   subscription: { plan: string; status: string | null } | null;
   subscriptionResolved: boolean;
-  guestMode: boolean;
 } = {
   subscription: { plan: "premium", status: "active" },
   subscriptionResolved: true,
-  guestMode: false,
 };
 jest.mock("../contexts/AuthProvider", () => ({
   useAuth: () => mockAuth,
@@ -36,7 +34,7 @@ function seed(times: number[]) {
 
 describe("MarkAssignPanel", () => {
   beforeEach(() => {
-    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
     mockPush.mockClear();
   });
 
@@ -72,29 +70,8 @@ describe("MarkAssignPanel", () => {
     expect(useEditorStore.getState().finishTime).toBe(62);
   });
 
-  it("guest plan: more laps than allowed disables confirm and links to sign-up", async () => {
-    mockAuth = { subscription: null, subscriptionResolved: true, guestMode: true }; // guest: 1 split max
-    seed([32, 64, 97]); // 2 laps + finish
-    const { getByTestId, getByText } = await render(<MarkAssignPanel />);
-    await fireEvent.press(getByTestId("mark-bulk-50"));
-    await fireEvent.press(getByTestId("mark-confirm"));
-    expect(useEditorStore.getState().isFinished).toBe(false);
-
-    await fireEvent.press(getByText("markAssign.limitExceeded"));
-    expect(mockPush).toHaveBeenCalledWith("/(auth)/get-started");
-  });
-
-  it("guest plan: one lap + finish is within the limit", async () => {
-    mockAuth = { subscription: null, subscriptionResolved: true, guestMode: true };
-    seed([32, 64]);
-    const { getByTestId } = await render(<MarkAssignPanel />);
-    await fireEvent.press(getByTestId("mark-bulk-50"));
-    await fireEvent.press(getByTestId("mark-confirm"));
-    expect(useEditorStore.getState().isFinished).toBe(true);
-  });
-
   it("free plan: three laps + finish is within the limit", async () => {
-    mockAuth = { subscription: { plan: "free", status: null }, subscriptionResolved: true, guestMode: false }; // free: 3 splits max
+    mockAuth = { subscription: { plan: "free", status: null }, subscriptionResolved: true }; // free: 3 splits max
     seed([32, 64, 97, 130]); // 3 laps + finish (200m)
     const { getByTestId, queryByText } = await render(<MarkAssignPanel />);
     await fireEvent.press(getByTestId("mark-bulk-50"));
@@ -104,7 +81,7 @@ describe("MarkAssignPanel", () => {
   });
 
   it("free plan: a fourth lap disables confirm and links to the paywall", async () => {
-    mockAuth = { subscription: { plan: "free", status: null }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "free", status: null }, subscriptionResolved: true };
     seed([32, 64, 97, 130, 163]); // 4 laps + finish (250m)
     const { getByTestId, getByText } = await render(<MarkAssignPanel />);
     await fireEvent.press(getByTestId("mark-bulk-50"));
@@ -119,7 +96,6 @@ describe("MarkAssignPanel", () => {
     mockAuth = {
       subscription: { plan: "premium", status: "past_due" },
       subscriptionResolved: true,
-      guestMode: false,
     };
     seed([32, 64, 97, 130, 163]); // 4 laps + finish
     const { getByTestId, getByText } = await render(<MarkAssignPanel />);
@@ -133,7 +109,7 @@ describe("MarkAssignPanel", () => {
   it("does not apply the free limit before the subscription is known", async () => {
     // A Premium user whose subscription is still loading (or failed to load)
     // must not be locked to the free limit.
-    mockAuth = { subscription: null, subscriptionResolved: false, guestMode: false };
+    mockAuth = { subscription: null, subscriptionResolved: false };
     seed([32, 64, 97, 130, 163]); // 4 laps + finish
     const { getByTestId, queryByText } = await render(<MarkAssignPanel />);
     await fireEvent.press(getByTestId("mark-bulk-50"));
@@ -158,7 +134,7 @@ describe("MarkAssignPanel", () => {
 
 describe("MarkAssignPanel distance −/+ and keyboard Next", () => {
   beforeEach(() => {
-    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
   });
 
   const distances = () => useEditorStore.getState().capturedMarks!.map((m) => m.distance);
@@ -221,7 +197,7 @@ describe("MarkAssignPanel distance −/+ and keyboard Next", () => {
 
 describe("MarkAssignPanel with no times yet (e.g. an imported video)", () => {
   beforeEach(() => {
-    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
   });
 
   it("explains how to add times and hides bulk fill / confirm", async () => {
@@ -250,7 +226,7 @@ describe("MarkAssignPanel with no times yet (e.g. an imported video)", () => {
 
 describe("MarkAssignPanel memo", () => {
   beforeEach(() => {
-    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
   });
 
   it("a selected time's memo is carried into the confirmed splits (and the finish memo)", async () => {
@@ -280,7 +256,7 @@ describe("計測要求の distance をレース距離の初期値にする (条�
   const REQUEST_ID = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
 
   beforeEach(() => {
-    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true, guestMode: false };
+    mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
     measureStore().saveMeasureRequest({
       requestId: REQUEST_ID,
       distance: 200,

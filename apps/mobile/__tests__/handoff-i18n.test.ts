@@ -2,6 +2,9 @@
  * timer-handoff Contract B9 / 条件 38 (timer 側) — 追加した文言。
  *  - 5 ロケールに揃っていること (キーの過不足) は型チェックで検証する (各ロケールは TranslationShape 型)
  *  - ここでは Contract が文言を指定しているもの (日本語) と、製品名が「SwimHub Timer」であることを確かめる
+ *  - トラック1 (ゲスト廃止) で、ログインのシートの文言 (loginRequiredTitle・loginRequiredMessage・login・
+ *    returnWithoutLogin) は削除し、get-started の1行 (measureRequestLoginNotice) を足した。
+ *    削除・追加が5ロケールに揃っていることは require-login-i18n.test.ts で確かめる
  */
 import { i18nResources, supportedLocales } from "@swimhub-timer/i18n";
 
@@ -24,17 +27,14 @@ describe("handoff の文言 (ja): Contract が指定した文言", () => {
     ["retry", "やり直す"],
     ["accountCannotSend", "このアカウントでは送れません"],
     ["returnToSwimHub", "SwimHub に戻って反映"],
-    ["returnWithoutLogin", "ログインせずに戻る"],
     ["measuringForSwimHub", "SwimHub から計測中"],
     ["cancelAndReturn", "キャンセルして戻る"],
+    ["measureRequestLoginNotice", "SwimHub から計測を頼まれています。ログインすると続けられます"],
   ])("handoff.%s = 「%s」", (key, text) => {
     expect(ja()[key]).toBe(text);
   });
 
   it.each([
-    "loginRequiredTitle",
-    "loginRequiredMessage",
-    "login",
     "premiumNotReflected",
     "videoTooLarge",
     "uploading",

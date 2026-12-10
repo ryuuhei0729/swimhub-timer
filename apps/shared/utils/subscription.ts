@@ -24,11 +24,7 @@ export function checkIsPremium(subscription: SubscriptionInfo | null): boolean {
  * `premiumExpiresAt`) — `subscription.plan` alone stays "premium" after a lapse
  * or a billing failure. Same rule as the web app and SwimHub.
  */
-export function getEffectivePlan(
-  subscription: SubscriptionInfo | null,
-  guestMode: boolean,
-): UserPlan {
-  if (guestMode) return "guest";
+export function getEffectivePlan(subscription: SubscriptionInfo | null): UserPlan {
   return checkIsPremium(subscription) ? "premium" : "free";
 }
 

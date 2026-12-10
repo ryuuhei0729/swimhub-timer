@@ -9,7 +9,6 @@ export type PlanComparisonTableProps = {
 
 type FeatureRow = {
   labelKey: string;
-  guest: string;
   free: string;
   premium: string;
 };
@@ -17,38 +16,32 @@ type FeatureRow = {
 const FEATURE_ROWS: FeatureRow[] = [
   {
     labelKey: "planComparison.featureExport",
-    guest: "planComparison.valueExportGuest",
     free: "planComparison.valueExportFree",
     premium: "planComparison.valueExportPremium",
   },
   {
     labelKey: "planComparison.featureResolution",
-    guest: "planComparison.valueResolutionGuest",
     free: "planComparison.valueResolutionFree",
     premium: "planComparison.valueResolutionPremium",
   },
   {
     labelKey: "planComparison.featureSplits",
-    guest: "planComparison.valueSplitsGuest",
     free: "planComparison.valueSplitsFree",
     premium: "planComparison.valueSplitsPremium",
   },
   {
     labelKey: "planComparison.featureWatermark",
-    guest: "planComparison.valueWatermarkGuest",
     free: "planComparison.valueWatermarkFree",
     premium: "planComparison.valueWatermarkPremium",
   },
   {
     labelKey: "planComparison.featureAds",
-    guest: "planComparison.valueAdsGuest",
     free: "planComparison.valueAdsFree",
     premium: "planComparison.valueAdsPremium",
   },
 ];
 
-const PLAN_COLUMNS: { key: UserPlan; labelKey: string }[] = [
-  { key: "guest", labelKey: "planComparison.columnGuest" },
+const PLAN_COLUMNS: { key: "free" | "premium"; labelKey: string }[] = [
   { key: "free", labelKey: "planComparison.columnFree" },
   { key: "premium", labelKey: "planComparison.columnPremium" },
 ];

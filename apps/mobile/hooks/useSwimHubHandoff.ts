@@ -24,7 +24,7 @@ import { exceedsHandoffVideoLimits } from "../lib/handoff/video-limits";
 import { waitForPremiumReflection } from "../lib/handoff/wait-for-premium";
 
 /** 書き出し完了画面に出す案内・選択肢のシート */
-export type HandoffSheet = "login" | "premium" | "tooLarge" | "failed" | "notReflected";
+export type HandoffSheet = "premium" | "tooLarge" | "failed" | "notReflected";
 
 /**
  * 書き出し完了画面から SwimHub へ計測結果を送る流れ (Contract B3 / B6)。
@@ -33,7 +33,7 @@ export type HandoffSheet = "login" | "premium" | "tooLarge" | "failed" | "notRef
 export function useSwimHubHandoff(outputPath: string | null) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user, subscription, subscriptionResolved, refreshSubscription } = useAuth();
+  const { subscription, subscriptionResolved, refreshSubscription } = useAuth();
   const measureRequest = useMeasureRequest();
   const isPremium = checkIsPremium(subscription);
 
@@ -159,9 +159,7 @@ export function useSwimHubHandoff(outputPath: string | null) {
 
   /** 「SwimHub に送る」/「SwimHub に戻って反映」 */
   const send = () => {
-    if (!user) {
-      setSheet("login");
-    } else if (subscriptionResolved && !isPremium) {
+    if (subscriptionResolved && !isPremium) {
       setSheet("premium");
     } else {
       void sendWithVideo();
@@ -169,21 +167,6 @@ export function useSwimHubHandoff(outputPath: string | null) {
   };
 
   const retry = () => (withVideoRef.current ? sendWithVideo() : sendWithoutVideo());
-
-  /** ログインへ。書き出し済みの動画は、画面が作り直されても失われないよう editor-store に置く */
-  const login = () => {
-    setSheet(null);
-    useEditorStore.getState().setExportedVideoPath(outputPath);
-    router.push("/(auth)/login-method");
-  };
-
-  /** ログインせずに SwimHub へ戻る (要求を消して returnUrl を開く) */
-  const returnWithoutLogin = () => {
-    setSheet(null);
-    const request = getMeasureRequest();
-    clearMeasureRequest();
-    if (request) void openSwimHub(request.returnUrl, t("handoff.swimHubNotInstalled"));
-  };
 
   const upgrade = () => {
     setSheet(null);
@@ -228,8 +211,6 @@ export function useSwimHubHandoff(outputPath: string | null) {
     send,
     sendWithoutVideo,
     retry,
-    login,
-    returnWithoutLogin,
     upgrade,
   };
 }

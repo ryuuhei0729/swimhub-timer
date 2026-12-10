@@ -9,7 +9,7 @@
 #   グリッド先頭セルを座標 (%) でタップしている。デバイスサイズを変えて失敗する場合は
 #   この座標を調整すること。
 #
-# 必要な env: APP_ID, LOCALE, REGION, OUTPUT_DIR, DEVICE_TAG
+# 必要な env: APP_ID, LOCALE, REGION, OUTPUT_DIR, DEVICE_TAG, APP_EMAIL, APP_PASSWORD
 appId: ${APP_ID}
 ---
 - runFlow: ../subflows/launch.yaml

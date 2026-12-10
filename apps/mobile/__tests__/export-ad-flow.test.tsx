@@ -27,9 +27,9 @@ jest.mock("expo-router", () => ({
 
 // --- Auth (mutable per test) ---
 const FREE_AUTH = {
+  user: { id: "user-1" },
   subscription: null as null | { plan: string; status: string; premiumExpiresAt: null },
   subscriptionResolved: true,
-  guestMode: false,
   refreshSubscription: jest.fn(async () => {}),
 };
 let mockAuth = { ...FREE_AUTH };

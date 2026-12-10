@@ -10,8 +10,9 @@
  *                          「別画面 (paywall など) から戻った」を再現する
  *  - expo-crypto        … randomUUID を node の crypto で返す (jest-expo の既定では undefined になる)
  *  - expo-file-system   … File (delete / size / exists)。size は setVideoStats() の値
- *  - ../contexts/AuthProvider … setHarnessAuth(AUTH.guest | AUTH.free | AUTH.premium) で切り替え、再描画される
- *  - ../lib/storeReview / ../lib/revenucat (hasActiveEntitlement) / ../lib/guest-daily-limit (常に使える)
+ *  - ../contexts/AuthProvider … setHarnessAuth(AUTH.free | AUTH.premium) で切り替え、再描画される
+ *                          (ゲストは廃止した。書き出し画面はログイン中にしか開けない)
+ *  - ../lib/storeReview / ../lib/revenucat (hasActiveEntitlement)
  *  - ../lib/ads/rewarded-ad … 広告を出せない (コントローラ無し)。「広告を見て保存」を選ぶとそのまま保存できる
  *  - ../lib/overlay/render-offscreen / ../lib/video/export-pipeline … 書き出しは "/mock/output.mp4" を返す
  *  - ../lib/video/probe-video … 長さは setVideoStats() の値
@@ -95,20 +96,10 @@ const mockRefreshSubscription = jest.fn(async () => {});
 const baseAuth = {
   loading: false,
   signOut: jest.fn(async () => ({ error: null })),
-  continueAsGuest: jest.fn(),
   refreshSubscription: mockRefreshSubscription,
 };
 const USER = { id: "user-1", email: "swimmer@example.com", user_metadata: {} };
 export const AUTH = {
-  guest: {
-    ...baseAuth,
-    user: null,
-    session: null,
-    isAuthenticated: false,
-    subscription: null,
-    subscriptionResolved: true,
-    guestMode: true,
-  },
   free: {
     ...baseAuth,
     user: USER,
@@ -116,7 +107,6 @@ export const AUTH = {
     isAuthenticated: true,
     subscription: FREE_SUBSCRIPTION,
     subscriptionResolved: true,
-    guestMode: false,
   },
   premium: {
     ...baseAuth,
@@ -125,7 +115,6 @@ export const AUTH = {
     isAuthenticated: true,
     subscription: PREMIUM_SUBSCRIPTION,
     subscriptionResolved: true,
-    guestMode: false,
   },
 };
 export type HarnessAuth = (typeof AUTH)[keyof typeof AUTH];
@@ -163,12 +152,6 @@ const mockHasActiveEntitlement = jest.fn(async () => false);
 jest.mock("../lib/revenucat", () => ({
   hasActiveEntitlement: () => mockHasActiveEntitlement(),
   addCustomerInfoUpdateListener: jest.fn(() => () => {}),
-}));
-
-jest.mock("../lib/guest-daily-limit", () => ({
-  canGuestUseToday: () => true,
-  markGuestUsedToday: jest.fn(),
-  getGuestTodayCount: () => 0,
 }));
 
 jest.mock("../lib/ads/rewarded-ad", () => ({

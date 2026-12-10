@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -38,14 +38,8 @@ import {
 import { hasActiveEntitlement } from "../../lib/revenucat";
 import { requestStoreReviewOnce } from "../../lib/storeReview";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
-import {
-  canGuestUseToday,
-  markGuestUsedToday,
-  getGuestTodayCount,
-} from "../../lib/guest-daily-limit";
-import { GuestExportIndicator } from "../../components/plan/GuestExportIndicator";
+import { ExportUpsellBanner } from "../../components/plan/ExportUpsellBanner";
 import { HandoffSheetModal } from "../../components/handoff/HandoffSheetModal";
-import { localFileExists } from "../../lib/handoff/local-file";
 import { useSwimHubHandoff } from "../../hooks/useSwimHubHandoff";
 import { FinishSummaryTable } from "../../components/splits/FinishSummaryTable";
 import {
@@ -83,17 +77,11 @@ function getCaptureRef() {
   }
 }
 
-/** ログインから引き継ぐ書き出し済みの動画。ファイルが無ければ引き継がない */
-function restorableExportedVideoPath(): string | null {
-  const path = useEditorStore.getState().exportedVideoPath;
-  return path && localFileExists(path) ? path : null;
-}
-
 export default function ExportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { subscription, subscriptionResolved, guestMode, refreshSubscription } = useAuth();
-  const effectivePlan = getEffectivePlan(subscription, guestMode);
+  const { subscription, subscriptionResolved, refreshSubscription } = useAuth();
+  const effectivePlan = getEffectivePlan(subscription);
   const {
     videoUri,
     videoMetadata,
@@ -115,14 +103,7 @@ export default function ExportScreen() {
   // 先行 export の finally が後続の入力 PNG を消し、overlay 欠落や失敗につながる。
   const exportInProgressRef = useRef(false);
   const [progress, setProgress] = useState(0);
-  // SwimHub へ送るためにログインして画面が作り直されたときは、書き出し済みの動画を引き継ぐ
-  // (ログイン画面に移ると (app) が作り直されるので、ログインせずに戻ったゲストも引き継ぐ。
-  //  印は書き出し画面以外の (app) の画面に移ると AuthGate が消す)
-  const [restoredOutputPath] = useState(() => restorableExportedVideoPath());
-  const [outputPath, setOutputPath] = useState<string | null>(restoredOutputPath);
-  useEffect(() => {
-    useEditorStore.getState().setExportedVideoPath(null);
-  }, []);
+  const [outputPath, setOutputPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // --- Ad state ---
@@ -132,8 +113,7 @@ export default function ExportScreen() {
   const adControllerRef = useRef<RewardedAdController | null>(null);
   const adUnsubscribeRef = useRef<(() => void) | null>(null);
   const [adState, setAdState] = useState<AdState>("idle");
-  // 引き継いだ動画は広告の視聴も済んでいる
-  const [adRewardEarned, setAdRewardEarned] = useState(restoredOutputPath !== null);
+  const [adRewardEarned, setAdRewardEarned] = useState(false);
   // 広告を出せない（読み込み失敗・SDK なし）→ 保存を止めずに通す
   const [adUnavailable, setAdUnavailable] = useState(false);
   // ユーザーが「広告を見て保存」を選んだ（読み込み完了次第表示してよい）
@@ -141,9 +121,6 @@ export default function ExportScreen() {
   const [showAdChoice, setShowAdChoice] = useState(false);
   // プラン取得が未確定のまま書き出したときに、RevenueCat で Premium と確認できた
   const [premiumByEntitlement, setPremiumByEntitlement] = useState(false);
-
-  // --- Export limit state ---
-  const [limitReached, setLimitReached] = useState(false);
 
   // --- Summary PNG capture ref & URI ---
   const summaryViewRef = useRef<View>(null);
@@ -170,15 +147,6 @@ export default function ExportScreen() {
   // Treat 0 as "unknown" and fall back to a sane default resolution.
   const videoWidth = videoMetadata?.width || 1920;
   const videoHeight = videoMetadata?.height || 1080;
-
-  const remainingExports = useMemo(() => {
-    if (effectivePlan === "premium" || effectivePlan === "free") return null;
-    if (effectivePlan === "guest") {
-      const used = getGuestTodayCount("timer");
-      return Math.max(0, 1 - used);
-    }
-    return null;
-  }, [effectivePlan]);
 
   const ALL_RESOLUTIONS: { key: ExportResolution; label: string }[] = [
     { key: "original", label: t("exportScreen.original") },
@@ -289,18 +257,6 @@ export default function ExportScreen() {
     router.push("/(app)/paywall");
   }, [router]);
 
-  // Set limitReached based on remaining exports (guest only; free/premium unlimited)
-  useEffect(() => {
-    if (effectivePlan === "premium" || effectivePlan === "free") {
-      setLimitReached(false);
-      return;
-    }
-    if (effectivePlan === "guest") {
-      setLimitReached(!canGuestUseToday("timer"));
-      return;
-    }
-  }, [effectivePlan]);
-
   // Pre-capture the summary PNG once the off-screen wrapper has laid out and
   // settled to pixel-based positioning. captureSummaryLayout becoming
   // non-null is the signal that the wrapper re-rendered with absolute coords
@@ -344,13 +300,6 @@ export default function ExportScreen() {
     if (!videoUri || startTime === null) {
       Alert.alert(t("common.error"), t("exportScreen.needVideoAndStart"));
       return;
-    }
-
-    if (effectivePlan === "guest") {
-      if (!canGuestUseToday("timer")) {
-        setLimitReached(true);
-        return;
-      }
     }
 
     let resolvedSettings = exportSettings;
@@ -553,10 +502,6 @@ export default function ExportScreen() {
       );
       setOutputPath(path);
       setProgress(1);
-
-      if (effectivePlan === "guest") {
-        markGuestUsedToday("timer");
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("exportScreen.errorDuringExport"));
     } finally {
@@ -595,7 +540,6 @@ export default function ExportScreen() {
     setExportSettings,
     duration,
     showWatermark,
-    effectivePlan,
     videoWidth,
     videoHeight,
     splitTimes,
@@ -613,10 +557,6 @@ export default function ExportScreen() {
       Alert.alert(t("common.error"), t("exportScreen.needVideoAndStart"));
       return;
     }
-    if (effectivePlan === "guest" && !canGuestUseToday("timer")) {
-      setLimitReached(true);
-      return;
-    }
 
     if (adFree || adRewardEarned) {
       await runExport();
@@ -627,7 +567,7 @@ export default function ExportScreen() {
     try {
       // プランが未確定（取得中・オフライン等）のログインユーザーは、Premium の可能性が
       // あるので広告を出す前に RevenueCat のキャッシュ込みの購入情報で確認する。
-      if (!subscriptionResolved && !guestMode) {
+      if (!subscriptionResolved) {
         void refreshSubscription();
         if (await hasActiveEntitlement()) {
           setPremiumByEntitlement(true);
@@ -642,11 +582,9 @@ export default function ExportScreen() {
   }, [
     videoUri,
     startTime,
-    effectivePlan,
     adFree,
     adRewardEarned,
     subscriptionResolved,
-    guestMode,
     refreshSubscription,
     runExport,
     t,
@@ -687,7 +625,6 @@ export default function ExportScreen() {
   }, [outputPath]);
 
   const handleDone = useCallback(async () => {
-    useEditorStore.getState().setExportedVideoPath(null);
     await cleanupExportFiles(outputPath, capturedSummaryUri);
     router.back();
   }, [router, outputPath, capturedSummaryUri]);
@@ -828,14 +765,8 @@ export default function ExportScreen() {
         </View>
       </View>
 
-      {/* Tier indicator (guest remaining / free upsell / premium: nothing) */}
-      {!exportComplete && (
-        <GuestExportIndicator
-          plan={effectivePlan}
-          remaining={remainingExports}
-          onActionPress={() => router.push("/(auth)/get-started")}
-        />
-      )}
+      {/* Tier indicator (free upsell / premium: nothing) */}
+      {!exportComplete && effectivePlan === "free" && <ExportUpsellBanner />}
 
       {/* Progress / waiting for ad / done / export button */}
       {isExporting || (exportComplete && !canProceed) ? (
@@ -914,10 +845,10 @@ export default function ExportScreen() {
             style={({ pressed }) => [
               styles.exportBtn,
               pressed && styles.exportBtnPressed,
-              (!startTime || limitReached) && styles.exportBtnDisabled,
+              !startTime && styles.exportBtnDisabled,
             ]}
             onPress={handleExport}
-            disabled={!startTime || limitReached}
+            disabled={!startTime}
           >
             <Text style={styles.exportBtnText}>{t("exportScreen.startExport")}</Text>
           </Pressable>
@@ -951,10 +882,7 @@ export default function ExportScreen() {
 
       <HandoffSheetModal
         sheet={handoff.sheet}
-        hasMeasureRequest={handoff.hasMeasureRequest}
         onClose={handoff.closeSheet}
-        onLogin={handoff.login}
-        onReturnWithoutLogin={handoff.returnWithoutLogin}
         onUpgrade={handoff.upgrade}
         onSendWithoutVideo={handoff.sendWithoutVideo}
         onRetry={handoff.retry}

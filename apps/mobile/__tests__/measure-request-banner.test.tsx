@@ -1,6 +1,8 @@
 /**
  * timer-handoff Contract B6 — 計測要求があるときのホームのバナー (条件 34)。
  * 「SwimHub から計測中・キャンセルして戻る」。キャンセル = 要求を消して returnUrl を開く。
+ * トラック1 (ゲスト廃止) 成功条件 6: 未ログインで受けた要求は、ログイン後にホームのバナーで出る
+ * (ホームはログイン中にしか開けない。未ログインの間の1行とキャンセルは get-started.test.tsx)。
  * エディタのバナーは editor-steps.test.tsx に書いてある。
  */
 import React from "react";
@@ -20,7 +22,13 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
 }));
 jest.mock("../contexts/AuthProvider", () => ({
-  useAuth: () => ({ user: null, guestMode: true, isAuthenticated: false, loading: false }),
+  useAuth: () => ({
+    user: { id: "user-1", email: "swimmer@example.com" },
+    isAuthenticated: true,
+    loading: false,
+    subscription: null,
+    subscriptionResolved: true,
+  }),
 }));
 
 const ID = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
@@ -34,7 +42,7 @@ beforeEach(() => {
 afterEach(() => openURL.mockRestore());
 
 describe("ホームの計測要求バナー (条件 34)", () => {
-  it("要求があるとき「SwimHub から計測中」と「キャンセルして戻る」が出る (ゲストでも)", async () => {
+  it("要求があるとき「SwimHub から計測中」と「キャンセルして戻る」が出る (未ログインで受けた要求もログイン後に出る)", async () => {
     saveMeasureRequest({ requestId: ID, distance: 100, returnUrl: RETURN_URL });
     const screen = await render(<ImportScreen />);
     expect(screen.getByText("handoff.measuringForSwimHub")).toBeTruthy();

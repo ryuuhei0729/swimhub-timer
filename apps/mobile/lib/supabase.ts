@@ -85,9 +85,7 @@ export function clearMmkvCaches(): void {
   try {
     const { createMMKV } = require("react-native-mmkv");
     // NOTE: do NOT clear the "swimhub-timer-settings" store here — it holds the
-    // user's stopwatch design and the guest daily-export counter. Wiping it on
-    // sign-out lost the saved design and let a guest reset the 1/day limit via a
-    // login→logout cycle. Sign-out must clear only the auth session below.
+    // user's stopwatch design. Sign-out must clear only the auth session below.
     // Clear the encrypted auth store (needs the key to open), and the legacy
     // plaintext one for good measure.
     const encryptionKey = getAuthEncryptionKey();

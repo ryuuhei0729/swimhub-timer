@@ -217,10 +217,7 @@ const ja = {
     watchAdAndSave: "広告を見て保存",
     premiumNoAds: "Premium で広告なし",
     adDismissedPrompt: "広告を最後まで見ると、動画を保存・共有できます",
-    dailyLimitGuest:
-      "今日のエクスポート回数に達しました。アカウント登録（無料）すると機能制限なしで使えます。",
     dailyLimitFree: "今日のエクスポート回数に達しました。Premiumなら無制限にエクスポート可能です。",
-    remainingCount: "本日の残りエクスポート回数: {{remaining}}回",
   },
 
   editor: {
@@ -248,10 +245,6 @@ const ja = {
     logout: "ログアウト",
     logoutTitle: "ログアウト",
     logoutConfirm: "ログアウトしますか？",
-    welcome: {
-      getStarted: "さっそく始める",
-      login: "ログイン",
-    },
     getStarted: {
       title: "アカウント作成",
       subtitle: "SwimHub Timerを始めましょう",
@@ -259,6 +252,8 @@ const ja = {
       withGoogle: "Googleで作成",
       withEmail: "Emailで作成",
       crossAppNotice: "1つのアカウントで、SwimHub・Scanner・Timer すべてのアプリをご利用いただけます",
+      haveAccount: "アカウントをお持ちの方は",
+      loginLink: "ログイン",
     },
     loginMethod: {
       title: "ログイン",
@@ -313,11 +308,6 @@ const ja = {
     planFree: "Free",
     planPremium: "Premium",
     premiumOnly: "Premiumプランのみ",
-    continueAsGuest: "ログインせずに試す",
-    guestMode: "ゲスト利用中",
-    guestLimitHint:
-      "ゲスト利用の場合は1日のエクスポート回数は1回まで（日本時間の0時にリセット）",
-    guestRegisterHint: "アカウント登録するとエクスポート無制限に！",
     loginToStart: "SwimHub Timer を使うにはログインしてください。無料アカウントでもエクスポートは回数無制限です。",
     deleteAccount: "アカウントを削除",
     deleteAccountConfirm:
@@ -528,7 +518,6 @@ const ja = {
     cancelNote: "サブスクリプションはいつでもキャンセルできます。\nApp Store の設定から管理できます。",
     termsLink: "利用規約",
     privacyLink: "プライバシーポリシー",
-    loginToUpgrade: "ログインしてアップグレード",
   },
 
   account: {
@@ -547,17 +536,12 @@ const ja = {
   },
 
   guestExportIndicator: {
-    remainingCount: "今日の残りエクスポート: {{remaining}}回",
-    register: "アカウント登録する →",
-    registerLabel: "アカウントを登録して制限なしで使う",
-    limitReached: "今日のエクスポート回数に達しました",
     upsellText: "Premiumで高画質・動画内ロゴなし →",
     upsellLabel: "Premiumプランにアップグレード",
     logoOverlay: "動画内ロゴ",
   },
 
   planComparison: {
-    columnGuest: "ゲスト",
     columnFree: "Free",
     columnPremium: "Premium",
     currentPlan: "現在",
@@ -566,19 +550,14 @@ const ja = {
     featureSplits: "スプリット",
     featureWatermark: "動画内ロゴ",
     featureAds: "広告",
-    valueExportGuest: "1回/日",
     valueExportFree: "無制限",
     valueExportPremium: "無制限",
-    valueResolutionGuest: "720p",
     valueResolutionFree: "720p",
     valueResolutionPremium: "全解像度",
-    valueSplitsGuest: "1件",
     valueSplitsFree: "3件",
     valueSplitsPremium: "無制限",
-    valueWatermarkGuest: "あり",
     valueWatermarkFree: "あり",
     valueWatermarkPremium: "なし",
-    valueAdsGuest: "あり",
     valueAdsFree: "あり",
     valueAdsPremium: "なし",
   },
@@ -586,23 +565,18 @@ const ja = {
   planFeature: {
     title: "プランの機能",
     export: "エクスポート",
-    exportGuestValue: "1回/日",
     exportFreeValue: "無制限",
     exportPremiumValue: "無制限",
     resolution: "解像度",
-    resolutionGuestValue: "720p",
     resolutionFreeValue: "720p",
     resolutionPremiumValue: "全解像度",
     splits: "スプリット",
-    splitsGuestValue: "1件",
     splitsFreeValue: "3件",
     splitsPremiumValue: "無制限",
     watermark: "動画内ロゴ",
-    watermarkGuestValue: "あり",
     watermarkFreeValue: "あり",
     watermarkPremiumValue: "なし",
     ads: "広告",
-    adsGuestValue: "あり",
     adsFreeValue: "あり",
     adsPremiumValue: "なし",
   },
@@ -660,10 +634,6 @@ const ja = {
     sendToSwimHub: "SwimHub に送る",
     sendToSwimHubHint: "SwimHub で大会と種目を選んで保存します",
     returnToSwimHub: "SwimHub に戻って反映",
-    loginRequiredTitle: "ログインが必要です",
-    loginRequiredMessage: "SwimHub に送るには、SwimHub と同じアカウントでのログインが必要です",
-    login: "ログイン",
-    returnWithoutLogin: "ログインせずに戻る",
     premiumVideoTitle: "動画の添付は Premium 会員限定です",
     premiumVideoMessage: "タイムとスプリットは無料で SwimHub に送れます",
     upgradeToPremium: "Premium にアップグレード",
@@ -677,6 +647,7 @@ const ja = {
     swimHubNotInstalled: "SwimHub アプリが見つかりません。インストールしてからもう一度お試しください",
     measuringForSwimHub: "SwimHub から計測中",
     cancelAndReturn: "キャンセルして戻る",
+    measureRequestLoginNotice: "SwimHub から計測を頼まれています。ログインすると続けられます",
   },
 } as const;
 

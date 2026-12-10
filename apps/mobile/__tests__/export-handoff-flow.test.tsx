@@ -1,12 +1,14 @@
 /**
  * timer-handoff Contract B3 / B6 / B7 — 書き出し完了画面から SwimHub へ送る流れ。
- *   条件 26: 「SwimHub に送る」が出る。ゲストはログインのシート、ログイン後に書き出し済みの動画を失わずに送れる
+ *   条件 26: 「SwimHub に送る」が出る (書き出し画面はログイン中にしか開けない。トラック1 でゲストとログインのシートは廃止)
  *   条件 27: 無料は案内シート。「動画なしで送る」でアップロードせずに insert して本体を開く
  *   条件 28: 案内シートから購入すると、反映を待って動画付きで送れる
  *   条件 29: Premium は upload-url → PUT → insert → 本体を開く。進捗・失敗時の選択肢・PREMIUM_REQUIRED・200MB/600 秒
  *   条件 30: insert の主キー重複 (23505) は成功扱い。権限エラー (42501) は「このアカウントでは送れません」
  *   条件 31: 本体が無いとき iOS は App Store (id6756808731)、Android は案内文
- *   条件 33: ゲストで measure 要求があるとき、送るときにログインを求め「ログインせずに戻る」で要求を消して returnUrl を開く
+ *   条件 33: (トラック1 で廃止) ゲストのログインのシート・「ログインせずに戻る」。未ログインで要求を受けたときの
+ *            キャンセルは get-started で行う (get-started.test.tsx)
+ *   トラック1 成功条件 7: ログイン済みの「SwimHub に送る」「SwimHub に戻って反映」はログインのシートを経由しない
  *   条件 34: 要求があるとき主ボタンが「SwimHub に戻って反映」になり、id = requestId で送って returnUrl を開く
  *   条件 36: (どのテストでも) timer は records / split_times に書かない
  *
@@ -35,9 +37,8 @@ import {
   uploadUrlsFor,
   type HarnessAuth,
 } from "./exportScreenHarness";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
 import ExportScreen from "../app/(app)/export";
-import { useEditorStore } from "../stores/editor-store";
 import { ApiError } from "../lib/api-client";
 import {
   saveMeasureRequest,
@@ -82,113 +83,58 @@ describe("条件 26: 書き出し完了画面の「SwimHub に送る」", () => 
     expect(screen.getByText("handoff.sendToSwimHubHint")).toBeTruthy();
   });
 
-  it.each([
-    ["無料", AUTH.free],
-    ["ゲスト", AUTH.guest],
-  ])("%s でも書き出し完了画面に出る", async (_label, auth) => {
-    const screen = await renderExported(auth);
+  it("無料でも書き出し完了画面に出る", async () => {
+    const screen = await renderExported(AUTH.free);
     expect(screen.getByText("handoff.sendToSwimHub")).toBeTruthy();
   });
 
-  it("ゲスト: 送ろうとするとログインを促すシートが出て、送信はしない", async () => {
-    const screen = await renderExported(AUTH.guest);
-    await pressChoice(screen, "handoff.sendToSwimHub");
-
-    await expectShown(screen, "handoff.loginRequiredTitle");
-    expect(harness.insert).not.toHaveBeenCalled();
-    expect(harness.getUploadUrls).not.toHaveBeenCalled();
-    expect(openedUrls()).toEqual([]);
-  });
-
-  it("ゲスト: シートの「ログイン」でログイン画面へ進む", async () => {
-    const screen = await renderExported(AUTH.guest);
-    await pressChoice(screen, "handoff.sendToSwimHub");
-    await pressChoice(screen, "handoff.login");
-
-    expect(harness.router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/\(auth\)\//));
-    // 書き出した動画を消さない
-    expect(harness.cleanupExportFiles).not.toHaveBeenCalled();
-  });
-
-  it("ゲスト: シートの「ログイン」で、書き出し済みの動画を引き継ぐ印 (exportedVideoPath) を付ける", async () => {
-    const screen = await renderExported(AUTH.guest);
-    expect(useEditorStore.getState().exportedVideoPath).toBeNull();
-    await pressChoice(screen, "handoff.sendToSwimHub");
-    await pressChoice(screen, "handoff.login");
-    expect(useEditorStore.getState().exportedVideoPath).toBe(OUTPUT_PATH);
-  });
-
-  /**
-   * ゲストがシートの「ログイン」でログイン画面へ行き、ログインせずに書き出し画面へ戻る。
-   * AuthGate の <Slot /> はフォーカス中のルートしか描画しないので、書き出し画面は作り直される。
-   */
-  async function guestBackFromLoginWithoutSigningIn() {
-    const first = await renderExported(AUTH.guest);
-    await pressChoice(first, "handoff.sendToSwimHub");
-    await pressChoice(first, "handoff.login");
+  it("画面が作り直されたら (セッション切れ → 再ログインなど)、前の書き出し済み動画は引き継がず書き出し前から始める", async () => {
+    const first = await renderExported(AUTH.free);
+    // RNTL v14 の unmount は Promise を返す。await しないと act が重なり、後続のテストの描画が壊れる
     await first.unmount();
-    return render(<ExportScreen />);
-  }
-
-  it("ゲスト: ログインせずに戻ったとき (画面は作り直される) も、書き出した動画と完了状態 (広告視聴済み) が残る", async () => {
-    const screen = await guestBackFromLoginWithoutSigningIn();
-
-    // 書き出し直さずに、完了画面 (保存・共有・送る) がそのまま出る
-    expect(screen.queryByText("exportScreen.startExport")).toBeNull();
-    expect(screen.getByText("exportScreen.saveToLibrary")).toBeTruthy();
-    expect(screen.getByText("handoff.sendToSwimHub")).toBeTruthy();
-    // 広告の選択肢や視聴待ちに戻らない
-    expect(screen.queryByText("exportScreen.watchAdAndSave")).toBeNull();
-    expect(harness.exportVideo).toHaveBeenCalledTimes(1);
-    expect(harness.cleanupExportFiles).not.toHaveBeenCalled();
-
-    // もう一度送ろうとすると、ふたたびログインのシートが出る
-    await pressChoice(screen, "handoff.sendToSwimHub");
-    await expectShown(screen, "handoff.loginRequiredTitle");
-  });
-
-  it("ゲスト: ログインせずに戻った書き出し画面で「完了」を押すと、印が消えて動画を片付ける", async () => {
-    const screen = await guestBackFromLoginWithoutSigningIn();
-
-    await fireEvent.press(screen.getByText("common.done"));
-
-    expect(useEditorStore.getState().exportedVideoPath).toBeNull();
-    expect(harness.cleanupExportFiles.mock.calls[0]?.[0]).toBe(OUTPUT_PATH);
-  });
-
-  it("印が消えた後 (書き出し画面から (app) の別の画面へ移った後) に開いた書き出し画面は、前の動画を引き継がない", async () => {
-    const first = await renderExported(AUTH.guest);
-    await pressChoice(first, "handoff.sendToSwimHub");
-    await pressChoice(first, "handoff.login");
-    await first.unmount();
-    // ホームなどへ移ったときに AuthGate が印を消す (auth-gate.test.tsx で確かめる)
-    useEditorStore.getState().setExportedVideoPath(null);
 
     const second = await render(<ExportScreen />);
     expect(second.getByText("exportScreen.startExport")).toBeTruthy();
     expect(second.queryByText("handoff.sendToSwimHub")).toBeNull();
   });
+});
 
-  it("ゲスト → ログイン: 書き出し画面が作り直されても、書き出し済みの動画で送信を続けられる (書き出し直さない)", async () => {
-    const first = await renderExported(AUTH.guest);
-    await pressChoice(first, "handoff.sendToSwimHub");
-    await pressChoice(first, "handoff.login");
-    // ログイン画面 → AuthGate のリダイレクトで書き出し画面は一度アンマウントされる
-    // (RNTL v14 の unmount は Promise を返す。await しないと act が重なり、後続のテストの描画が壊れる)
-    await first.unmount();
+describe("トラック1 成功条件 7: ログイン済みの送信はログインのシートを経由しない", () => {
+  function expectNoLoginDetour(screen: Awaited<ReturnType<typeof render>>) {
+    expectNotShown(screen, "handoff.loginRequiredTitle");
+    expectNotShown(screen, "handoff.loginRequiredMessage");
+    expectNotShown(screen, "handoff.login");
+    const authPushes = harness.router.push.mock.calls
+      .map((c) => c[0] as string)
+      .filter((p) => p.startsWith("/(auth)"));
+    expect(authPushes).toEqual([]);
+  }
 
-    setHarnessAuth(AUTH.premium);
-    const second = await render(<ExportScreen />);
-    await pressChoice(second, "handoff.sendToSwimHub");
+  it("無料: 「SwimHub に送る」で Premium 判定の案内シートへ直接進む", async () => {
+    const screen = await renderExported(AUTH.free);
+    await pressChoice(screen, "handoff.sendToSwimHub");
+
+    await expectShown(screen, "handoff.premiumVideoTitle");
+    expectNoLoginDetour(screen);
+  });
+
+  it("Premium: 「SwimHub に送る」でそのまま動画付きで送る", async () => {
+    const screen = await renderExported(AUTH.premium);
+    await pressChoice(screen, "handoff.sendToSwimHub");
 
     await waitFor(() => expect(harness.insert).toHaveBeenCalledTimes(1));
-    expect(harness.exportVideo).toHaveBeenCalledTimes(1);
     expect(harness.uploadFile).toHaveBeenCalledWith(
       expect.objectContaining({ fileUri: OUTPUT_PATH, contentType: "video/mp4" }),
     );
-    const row = insertedRow();
-    expect(row.video_path).toBe(uploadUrlsFor(row.id as string).videoPath);
-    await waitFor(() => expect(openedUrls()).toContain(`swimhub://timer-result/${row.id}`));
+    expectNoLoginDetour(screen);
+  });
+
+  it("プランの取得が済んでいない (subscriptionResolved=false) ログイン中のユーザーも、ログインのシートは出さない", async () => {
+    const screen = await renderExported({ ...AUTH.free, subscriptionResolved: false });
+    await pressChoice(screen, "handoff.sendToSwimHub");
+
+    await waitFor(() => expect(harness.getUploadUrls).toHaveBeenCalledTimes(1));
+    expectNoLoginDetour(screen);
   });
 });
 
@@ -579,52 +525,25 @@ describe("条件 33・34: SwimHub からの計測要求 (measure) があると�
     expect(openedUrls()).toEqual([]);
   });
 
-  it("条件 33: ゲスト — 送るときにログインを求め、「ログインせずに戻る」も出す", async () => {
-    const screen = await renderExported(AUTH.guest);
+  it("トラック1 成功条件 6・7: 無料 — 「SwimHub に戻って反映」はログインのシートを経由せず案内シートへ進み、「ログインせずに戻る」は無い", async () => {
+    const screen = await renderExported(AUTH.free);
     await pressChoice(screen, "handoff.returnToSwimHub");
 
-    await expectShown(screen, "handoff.loginRequiredTitle");
-    await expectShown(screen, "handoff.login");
-    await expectShown(screen, "handoff.returnWithoutLogin");
-    expect(harness.insert).not.toHaveBeenCalled();
+    await expectShown(screen, "handoff.premiumVideoTitle");
+    expectNotShown(screen, "handoff.loginRequiredTitle");
+    expectNotShown(screen, "handoff.returnWithoutLogin");
+    expect(getMeasureRequest()).toEqual({ requestId: REQUEST_ID, distance: 100, returnUrl: RETURN_URL });
   });
 
-  it("条件 33: ゲスト — 「ログインせずに戻る」で要求を消して returnUrl を開く (送信はしない)", async () => {
-    const screen = await renderExported(AUTH.guest);
+  it("トラック1 成功条件 6: 無料 — 案内シートの「閉じる」は要求を消さず SwimHub も開かない", async () => {
+    const screen = await renderExported(AUTH.free);
     await pressChoice(screen, "handoff.returnToSwimHub");
-    await pressChoice(screen, "handoff.returnWithoutLogin");
-
-    await waitFor(() => expect(openedUrls()).toEqual([RETURN_URL]));
-    expect(getMeasureRequest()).toBeNull();
-    expect(harness.insert).not.toHaveBeenCalled();
-  });
-
-  it("条件 33: ゲスト — ログインのシートの「閉じる」は閉じるだけで、要求を消さず SwimHub も開かない", async () => {
-    const screen = await renderExported(AUTH.guest);
-    await pressChoice(screen, "handoff.returnToSwimHub");
-    await expectShown(screen, "handoff.returnWithoutLogin");
+    await expectShown(screen, "handoff.premiumVideoTitle");
     await pressChoice(screen, "common.close");
 
-    await waitFor(() => expectNotShown(screen, "handoff.loginRequiredTitle"));
-    expect(getMeasureRequest()).toEqual({
-      requestId: REQUEST_ID,
-      distance: 100,
-      returnUrl: RETURN_URL,
-    });
+    await waitFor(() => expectNotShown(screen, "handoff.premiumVideoTitle"));
+    expect(getMeasureRequest()).toEqual({ requestId: REQUEST_ID, distance: 100, returnUrl: RETURN_URL });
     expect(openedUrls()).toEqual([]);
     expect(harness.insert).not.toHaveBeenCalled();
-  });
-
-  it("条件 33: ゲスト — 「ログイン」を選んだときは要求を残す (ログイン後に送れる)", async () => {
-    const screen = await renderExported(AUTH.guest);
-    await pressChoice(screen, "handoff.returnToSwimHub");
-    await pressChoice(screen, "handoff.login");
-
-    expect(harness.router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/\(auth\)\//));
-    expect(getMeasureRequest()).toEqual({
-      requestId: REQUEST_ID,
-      distance: 100,
-      returnUrl: RETURN_URL,
-    });
   });
 });

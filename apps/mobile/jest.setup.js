@@ -3,8 +3,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
 // 本物の MMKV と同じく、同じ id の createMMKV は同じ中身を共有する。以前は呼び出しごとに
-// 空の Map を返していたため、呼び出しのたびに createMMKV し直す実装 (lib/guest-daily-limit.ts
-// など) では、書いた値が次の読み出しで消えていた (永続化を検証できなかった)。
+// 空の Map を返していたため、呼び出しのたびに createMMKV し直す実装では、書いた値が次の読み出しで
+// 消えていた (永続化を検証できなかった)。同じ id を別々のモジュールが開く場合 (計測要求のストアと
+// lastLoginMethod は同じ "swimhub-timer-settings") も、本物と同じく中身を共有する。
 // 中身はテストファイルごとに空から始まる (jest のグローバルはファイル単位)。
 jest.mock("react-native-mmkv", () => ({
   createMMKV: (config) => {

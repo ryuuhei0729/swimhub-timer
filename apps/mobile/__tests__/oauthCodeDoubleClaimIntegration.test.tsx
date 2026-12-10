@@ -46,7 +46,7 @@ jest.mock("../providers/I18nProvider", () => ({
 
 jest.mock("../contexts/AuthProvider", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
-  useAuth: () => ({ user: null, isAuthenticated: false, guestMode: true, loading: false }),
+  useAuth: () => ({ user: null, isAuthenticated: false, loading: false }),
 }));
 
 jest.mock("react-i18next", () => ({
