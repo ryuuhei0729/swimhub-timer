@@ -75,7 +75,7 @@ export const useGoogleAuth = (): UseGoogleAuthReturn => {
     } catch (unexpectedException) {
       // 保険 (Reviewer 指摘): signInWithGoogle は「内部で例外を投げず常に
       // {success, error?} で解決する」契約 (上のコメント参照) だが、呼び出し元
-      // (app/(auth)/login-method.tsx, app/(auth)/get-started.tsx) にも catch が
+      // (app/(auth)/get-started.tsx) にも catch が
       // 無いため、将来 "^0.1.0" のマイナーバージョン更新でこの契約が破られた
       // 場合に唯一の防御層になる。契約を信頼する設計自体は変えず、既存のエラー
       // 表示経路 (setError + i18n) に乗せるだけの薄い保険に留める。

@@ -9,9 +9,7 @@ export default function AuthLayout() {
       }}
     >
       <Stack.Screen name="get-started" />
-      <Stack.Screen name="login-method" />
-      <Stack.Screen name="email-login" />
-      <Stack.Screen name="email-signup" />
+      <Stack.Screen name="email" />
       <Stack.Screen name="forgot-password" />
       {/* リカバリーセッションが確立している間はパスワード未変更のまま離脱でき
           ないよう、スワイプバックを無効化する (多層防御。主対策は AuthGate の

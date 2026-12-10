@@ -89,10 +89,9 @@ describe("GET /api/auth/callback (timer) — 観点1: token_hash + 有効な typ
     expect(location(res)).toBe(`${ORIGIN}/ja`);
   });
 
-  // timer は type ごとの専用画面を持たないため (getDefaultRedirectForOtpType が全 type で
-  // `/${locale}` を返す)、他の有効な type (recovery/email_change/email/magiclink) でも
-  // 結果は同一になる。個々の type の網羅は既存の route.test.ts (it.each) が担っているため、
-  // 本ファイルでは代表として signup のみを扱う。
+  // recovery 以外の有効な type (email_change/email/magiclink) は signup と同じくロケールルートへ。
+  // recovery は /[locale]/update-password へ送る (2026-12-10 auth-entry 契約 2-3)。
+  // 個々の type の網羅は route.test.ts が担っているため、本ファイルでは代表として signup のみを扱う。
 });
 
 // ============================================================

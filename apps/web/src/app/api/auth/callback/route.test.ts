@@ -38,9 +38,44 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test-anon-key";
 });
 
+// 2026-12-10 ログインと新規登録の入口を1画面にまとめる Sprint Contract (swim-hub/docs/specs/auth-entry.md) 2-3:
+// timer web にパスワード再設定を足したので、recovery だけは /[locale]/update-password へ送る。
+// それまでの「type 不問で /ja」から recovery を外した。
+describe("GET /api/auth/callback (timer) — パスワード再設定 (type=recovery)", () => {
+  it("recovery: 成功時は /ja/update-password へリダイレクトされる", async () => {
+    verifyOtp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
+    const res = await GET(
+      makeRequest(`${ORIGIN}/api/auth/callback?token_hash=abc123&type=recovery`),
+    );
+    expect(verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "abc123" });
+    expect(location(res)).toBe(`${ORIGIN}/ja/update-password`);
+  });
+
+  it("recovery でもリンクの期限切れ (otp_expired) なら入口の /ja/login?error=otp_expired へ (更新画面へは行かない)", async () => {
+    verifyOtp.mockResolvedValue({
+      data: { session: null },
+      error: { code: "otp_expired", message: "expired" },
+    });
+    const res = await GET(
+      makeRequest(`${ORIGIN}/api/auth/callback?token_hash=expired&type=recovery`),
+    );
+    expect(location(res)).toBe(`${ORIGIN}/ja/login?error=otp_expired`);
+  });
+
+  it("recovery でも、外部オリジンの redirect_to は使わずに /ja/update-password へ", async () => {
+    verifyOtp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
+    const res = await GET(
+      makeRequest(
+        `${ORIGIN}/api/auth/callback?token_hash=abc123&type=recovery&redirect_to=${encodeURIComponent("https://evil.com/phish")}`,
+      ),
+    );
+    expect(location(res)).toBe(`${ORIGIN}/ja/update-password`);
+  });
+});
+
 describe("GET /api/auth/callback (timer) — token_hash フロー (verifyOtp)", () => {
-  it.each(["signup", "recovery", "email_change", "email", "magiclink"])(
-    "%s: 成功時はロケールルート (/ja) へリダイレクトされる (timer には専用画面が無いため type 不問)",
+  it.each(["signup", "email_change", "email", "magiclink"])(
+    "%s: 成功時はロケールルート (/ja) へリダイレクトされる (recovery 以外は timer に専用画面が無い)",
     async (type) => {
       verifyOtp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
       const res = await GET(

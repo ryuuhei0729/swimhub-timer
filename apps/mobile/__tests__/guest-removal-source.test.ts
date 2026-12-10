@@ -11,9 +11,16 @@
  * 走査先は mobile の本番コードと、mobile が読む apps/shared・packages/i18n。
  * テスト (__tests__・*.test.*)・jest の設定・ネイティブのディレクトリ・.maestro は対象外。
  * 前例: no-records-write.test.ts (同じ走査のしかた)。
+ *
+ * 末尾の describe「入口の統合」は、2026-12-10 のログインと新規登録の入口を1画面にまとめる Sprint Contract
+ * (swim-hub/docs/specs/auth-entry.md) の T mobile・T web の走査 (同じ walk を使うためこのファイルに置く):
+ *   3 章 : login-method・email-login・email-signup を消し、メール画面 (auth)/email を足す。旧ルートへの参照が残っていない
+ *   成功条件 19: 使わなくなった auth.* のキーを消している (どのキーも web・mobile・shared のどこかで使われている)
+ *   成功条件 20: Maestro の login subflow (launch.yaml) が使う testID が、本番コードに実在する
  */
 import * as fs from "fs";
 import * as path from "path";
+import { i18nResources } from "@swimhub-timer/i18n";
 
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const MOBILE_ROOT = path.join(REPO_ROOT, "apps/mobile");
@@ -162,5 +169,78 @@ describe("成功条件 10: signOut は local だけ", () => {
       .filter(({ line }) => !/\.auth\.signOut\(\s*\{\s*scope:\s*["']local["']\s*\}\s*\)/.test(line))
       .map(({ at }) => at);
     expect(notLocal).toEqual([]);
+  });
+});
+
+describe("入口の統合 (auth-entry): 消した画面と旧ルート", () => {
+  it.each([
+    "apps/mobile/app/(auth)/login-method.tsx",
+    "apps/mobile/app/(auth)/email-login.tsx",
+    "apps/mobile/app/(auth)/email-signup.tsx",
+  ])("%s が無い", (file) => {
+    expect(fs.existsSync(path.join(REPO_ROOT, file))).toBe(false);
+  });
+
+  it("メール画面 apps/mobile/app/(auth)/email.tsx がある", () => {
+    expect(fs.existsSync(path.join(REPO_ROOT, "apps/mobile/app/(auth)/email.tsx"))).toBe(true);
+  });
+
+  it("(auth)/_layout.tsx に login-method・email-login・email-signup の Screen 宣言が無い", () => {
+    const layout = fs.readFileSync(path.join(MOBILE_ROOT, "app/(auth)/_layout.tsx"), "utf8");
+    expect(layout).not.toMatch(/name=["'](login-method|email-login|email-signup)["']/);
+  });
+
+  it("web・mobile の本番コードに旧ルート (/(auth)/login-method・email-login・email-signup) への遷移が無い", () => {
+    const files: string[] = [];
+    walk(path.join(REPO_ROOT, "apps/mobile"), files);
+    walk(path.join(REPO_ROOT, "apps/web/src"), files);
+    expect(offendersOf(/\(auth\)\/(login-method|email-login|email-signup)\b/, files)).toEqual([]);
+  });
+});
+
+describe("入口の統合 (auth-entry) 成功条件 19: 使わなくなった auth.* のキーを残していない", () => {
+  // 入口の統合より前から、どのコードからも使われていないキー (2026-12-10 に QA が実測)。
+  // この契約の範囲外なので、ここでは除外して PM に報告する
+  const UNUSED_BEFORE_THIS_CONTRACT = new Set(["auth.deleteAccountConfirm"]);
+
+  function leafKeys(node: unknown, prefix: string): string[] {
+    if (node === null || typeof node !== "object" || Array.isArray(node)) return [prefix];
+    return Object.entries(node as Record<string, unknown>).flatMap(([k, v]) =>
+      leafKeys(v, `${prefix}.${k}`),
+    );
+  }
+
+  it("ja の auth.* のどのキーも、web・mobile・shared の本番コードに引用符つきで現れる", () => {
+    const keys = leafKeys(i18nResources.ja.translation.auth, "auth");
+    // 走査を取り違えて 0 件で通らないように
+    expect(keys.length).toBeGreaterThan(50);
+
+    const files: string[] = [];
+    walk(path.join(REPO_ROOT, "apps/mobile"), files);
+    walk(path.join(REPO_ROOT, "apps/web/src"), files);
+    walk(path.join(REPO_ROOT, "apps/shared"), files);
+    const source = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
+
+    const unused = keys.filter(
+      (key) =>
+        !UNUSED_BEFORE_THIS_CONTRACT.has(key) &&
+        !["\"", "'", "`"].some((q) => source.includes(`${q}${key}${q}`)),
+    );
+    expect(unused).toEqual([]);
+  });
+});
+
+describe("入口の統合 (auth-entry) 成功条件 20: Maestro の login subflow の testID が実在する", () => {
+  it("launch.yaml の id: がすべて、mobile の本番コードの testID に実在する (旧 get-started-login-link を使っていない)", () => {
+    const yaml = fs.readFileSync(path.join(MOBILE_ROOT, ".maestro/subflows/launch.yaml"), "utf8");
+    const ids = [...new Set([...yaml.matchAll(/\bid:\s*"([^"]+)"/g)].map((m) => m[1]!))];
+    // 走査を取り違えて 0 件で通らないように (ログインの入力欄・送信・ホームの目印)
+    expect(ids).toEqual(expect.arrayContaining(["login-email-input", "login-password-input", "login-submit-button"]));
+    expect(ids).not.toContain("get-started-login-link");
+
+    const files = productionFiles().filter((f) => f.startsWith(MOBILE_ROOT));
+    const source = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
+    const missing = ids.filter((id) => !new RegExp(`testID=\\{?["'\`]${id}["'\`]`).test(source));
+    expect(missing).toEqual([]);
   });
 });

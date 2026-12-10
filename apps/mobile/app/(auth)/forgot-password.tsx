@@ -80,7 +80,7 @@ export default function ForgotPasswordScreen() {
                     styles.submitButton,
                     pressed && styles.submitButtonPressed,
                   ]}
-                  onPress={() => router.replace("/(auth)/email-login")}
+                  onPress={() => router.replace("/(auth)/email")}
                   accessibilityRole="button"
                   accessibilityLabel={t("auth.backToLogin")}
                 >

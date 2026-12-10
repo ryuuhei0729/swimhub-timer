@@ -68,8 +68,9 @@ export async function updateSession(
     : pathname;
   const pathWithoutLocale = rawPathWithoutLocale === "" ? "/" : rawPathWithoutLocale;
 
-  // Logged in + accessing login → redirect to home
-  if (user && pathWithoutLocale === "/login") {
+  // Logged in + accessing login (入口・メール画面) → redirect to home
+  // update-password は再設定のリンクで来たセッション持ちが開くので対象に入れない
+  if (user && (pathWithoutLocale === "/login" || pathWithoutLocale === "/login/email")) {
     return NextResponse.redirect(new URL(`/${locale}`, request.url));
   }
 
