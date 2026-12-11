@@ -205,7 +205,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: "bold",
+    // web のヘッダーと同じブランドのフォント (_layout で読み込む)
+    fontFamily: "ChakraPetch_700Bold",
     color: colors.text,
     textAlign: "center",
   },

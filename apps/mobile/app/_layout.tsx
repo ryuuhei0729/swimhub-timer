@@ -5,6 +5,7 @@ import * as Linking from "expo-linking";
 import { Slot, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Font from "expo-font";
+import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { AuthProvider, useAuth } from "../contexts/AuthProvider";
 import { supabase } from "../lib/supabase";
@@ -221,6 +222,9 @@ Font.loadAsync({
   "NotoSansJP-Bold": require("../assets/fonts/NotoSansJP-Bold.ttf"),
   "NotoSansMono-Bold": require("../assets/fonts/NotoSansMono-Bold.ttf"),
 }).catch(() => {});
+
+// ChakraPetch_700Bold is the brand wordmark on the login entry screen (same as the web header).
+Font.loadAsync({ ChakraPetch_700Bold }).catch(() => {});
 
 function AuthGate() {
   const { user, isAuthenticated, loading } = useAuth();

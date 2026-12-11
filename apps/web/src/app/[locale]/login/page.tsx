@@ -79,7 +79,7 @@ function LoginPageContent() {
       <div className="max-w-md w-full space-y-6 bg-card p-6 sm:p-8 md:p-10 rounded-2xl shadow-xl">
         <div className="text-center flex flex-col items-center">
           <SwimHubTimerIcon className="w-28 h-28 mx-auto mb-4" />
-          <h1 className="text-xl sm:text-2xl font-extrabold text-foreground mb-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground mb-2 font-(family-name:--font-chakra-petch)">
             {t("auth.entry.title")}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">{t("auth.entry.crossAppNotice")}</p>
