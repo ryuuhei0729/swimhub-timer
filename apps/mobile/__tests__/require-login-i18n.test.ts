@@ -132,7 +132,7 @@ describe("残すキー (web または free 向けの mobile が使う)", () => {
 describe("入口の統合 (auth-entry 契約 4 章・成功条件 8・19)", () => {
   // 契約 2 章の文言。タイトルは変数を使わずアプリごとに書く (common.appName と同じ正式名)
   const ENTRY_KEYS_JA: [string, string][] = [
-    ["auth.entry.title", "SwimHub Timerへようこそ"],
+    ["auth.entry.title", "SwimHub Timer"], // 入口のタイトルはアプリ名だけ (2026-12-11 に「へようこそ」を外した)
     ["auth.entry.withApple", "Appleで続ける"],
     ["auth.entry.withGoogle", "Googleで続ける"],
     ["auth.entry.withEmail", "メールアドレスで続ける"],
@@ -151,7 +151,8 @@ describe("入口の統合 (auth-entry 契約 4 章・成功条件 8・19)", () =
   });
 
   const translated = OTHER_LOCALES.flatMap((locale) =>
-    ENTRY_KEYS_JA.map(([key, ja]) => [locale, key, ja] as [Locale, string, string]),
+    // auth.entry.title はアプリ名 (ブランド名) なので訳さず全ロケールで同じ
+    ENTRY_KEYS_JA.filter(([key]) => key !== "auth.entry.title").map(([key, ja]) => [locale, key, ja] as [Locale, string, string]),
   );
   it.each(translated)("%s: %s があり、空でなく、ja のままではない (訳されている)", (locale, key, ja) => {
     const value = lookup(locale, key);
@@ -164,8 +165,8 @@ describe("入口の統合 (auth-entry 契約 4 章・成功条件 8・19)", () =
     const title = lookup(locale, "auth.entry.title") as string;
     expect(title).toEqual(expect.stringContaining("SwimHub Timer"));
     expect(title).not.toMatch(/\bSH\b/);
-    // 正式名は common.appName と同じ
-    expect(title).toEqual(expect.stringContaining(lookup(locale, "common.appName") as string));
+    // タイトルはアプリ名だけ (common.appName と同じ。2026-12-11 に「へようこそ」を外した)
+    expect(title).toBe(lookup(locale, "common.appName"));
   });
 
   it.each(supportedLocales)("%s: 3アプリの案内は製品名 SwimHub・Scanner・Timer を訳さずに含む", (locale) => {

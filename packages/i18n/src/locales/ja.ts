@@ -246,7 +246,7 @@ const ja = {
     logoutTitle: "ログアウト",
     logoutConfirm: "ログアウトしますか？",
     entry: {
-      title: "SwimHub Timerへようこそ",
+      title: "SwimHub Timer",
       withApple: "Appleで続ける",
       withGoogle: "Googleで続ける",
       withEmail: "メールアドレスで続ける",

@@ -248,7 +248,7 @@ const ko: TranslationShape = {
     logoutTitle: "로그아웃",
     logoutConfirm: "로그아웃하시겠습니까?",
     entry: {
-      title: "SwimHub Timer에 오신 것을 환영합니다",
+      title: "SwimHub Timer",
       withApple: "Apple로 계속하기",
       withGoogle: "Google로 계속하기",
       withEmail: "이메일로 계속하기",

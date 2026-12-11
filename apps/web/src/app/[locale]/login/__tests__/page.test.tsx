@@ -2,7 +2,7 @@
  * 入口 /[locale]/login — ログインと新規登録の入口を1画面にまとめる Sprint Contract
  * (swim-hub/docs/specs/auth-entry.md) の T web。今の login ページの中のメール入力と「ログイン / 新規登録」の切り替えは
  * メール画面 (/[locale]/login/email) へ移す。
- *   成功条件 1 : 見出しは「SwimHub Timerへようこそ」(auth.entry.title) の1つだけ。メール入力欄と切り替えのリンクは無い
+ *   成功条件 1 : 見出しはアプリ名「SwimHub Timer」(auth.entry.title) の1つだけ。メール入力欄と切り替えのリンクは無い
  *   成功条件 2 : ボタンは Apple → Google → メールの順。文言は「〜で続ける」
  *   成功条件 3 : Apple・Google は今と同じ OAuth (signInWithOAuth、login_method つきのコールバック) を呼ぶ
  *   成功条件 4 : 「メールアドレスで続ける」で /[locale]/login/email へ (ブラウザの戻るで戻れるように push かリンク)
@@ -47,7 +47,7 @@ async function renderEntry(locale: "ja" | "en" = "ja") {
   return result;
 }
 
-describe("成功条件 1: 見出しは「<アプリ名>へようこそ」だけで、メール入力欄と切り替えのリンクが無い", () => {
+describe("成功条件 1: 見出しはアプリ名だけで、メール入力欄と切り替えのリンクが無い", () => {
   it("見出しは auth.entry.title の1つだけ (「アカウント作成」「ログイン」の題が無い)", async () => {
     await renderEntry();
     const headings = screen.getAllByRole("heading");

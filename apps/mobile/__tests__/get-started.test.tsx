@@ -1,7 +1,7 @@
 /**
  * 入口 (app/(auth)/get-started.tsx) — ログインと新規登録の入口を1画面にまとめる Sprint Contract
  * (swim-hub/docs/specs/auth-entry.md) の T mobile。
- *   成功条件 1 : タイトルは「SwimHub Timerへようこそ」(auth.entry.title) だけ。「アカウント作成」「ログイン」の題と、
+ *   成功条件 1 : タイトルはアプリ名「SwimHub Timer」(auth.entry.title) だけ。「アカウント作成」「ログイン」の題と、
  *                「アカウントをお持ちの方は ログイン」の行き来 (get-started-login-link) は無い
  *   成功条件 2 : ボタンは Apple → Google → メールの順。文言は「〜で続ける」(auth.entry.withApple / withGoogle / withEmail)
  *   成功条件 3 : Apple・Google は今と同じサインインの関数を呼ぶ
@@ -91,7 +91,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe("成功条件 1: タイトルは「<アプリ名>へようこそ」だけで、行き来のリンクが無い", () => {
+describe("成功条件 1: タイトルはアプリ名だけで、行き来のリンクが無い", () => {
   it("タイトル auth.entry.title と、3アプリ共通アカウントの案内 auth.entry.crossAppNotice が出る", async () => {
     await render(<GetStartedScreen />);
     expect(screen.getByText(KEY.title)).toBeTruthy();
