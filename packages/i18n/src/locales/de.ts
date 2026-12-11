@@ -250,7 +250,7 @@ const de: TranslationShape = {
     logoutTitle: "Abmelden",
     logoutConfirm: "Möchten Sie sich wirklich abmelden?",
     entry: {
-      title: "Willkommen bei SwimHub Timer",
+      title: "SwimHub Timer",
       withApple: "Weiter mit Apple",
       withGoogle: "Weiter mit Google",
       withEmail: "Weiter mit E-Mail",

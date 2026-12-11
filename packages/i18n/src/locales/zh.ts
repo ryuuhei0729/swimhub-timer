@@ -246,7 +246,7 @@ const zh: TranslationShape = {
     logoutTitle: "退出登录",
     logoutConfirm: "确定要退出登录吗？",
     entry: {
-      title: "欢迎使用 SwimHub Timer",
+      title: "SwimHub Timer",
       withApple: "使用 Apple 继续",
       withGoogle: "使用 Google 继续",
       withEmail: "使用邮箱继续",
