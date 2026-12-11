@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useEditorStore } from "../../stores/editor-store";
 import { useAuth } from "../../contexts/AuthProvider";
 import { MeasureRequestBanner } from "../../components/handoff/MeasureRequestBanner";
+import { useOpenEditing } from "../../hooks/useOpenEditing";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -15,6 +16,7 @@ type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 export default function ImportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const openEditing = useOpenEditing();
   const { setVideoUri, setVideoMetadata, reset } = useEditorStore();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -76,7 +78,7 @@ export default function ImportScreen() {
         duration: (asset.duration ?? 0) / 1000,
         name: asset.fileName ?? "video",
       });
-      router.push("/editor");
+      openEditing("/editor");
     } catch (error) {
       Alert.alert(
         t("common.error"),
@@ -160,7 +162,7 @@ export default function ImportScreen() {
 
           <Pressable
             style={({ pressed }) => [styles.ctaCard, pressed && styles.ctaCardPressed]}
-            onPress={() => router.push("/capture")}
+            onPress={() => openEditing("/capture")}
             disabled={loading}
             testID="home-capture-button"
           >

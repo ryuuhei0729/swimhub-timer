@@ -37,6 +37,7 @@ jest.mock("expo-router", () => ({
   Slot: () => null,
   useRouter: () => ({ replace: jest.fn() }),
   useSegments: () => [],
+  useNavigationContainerRef: () => ({ isReady: () => false, getRootState: () => undefined }),
 }));
 
 jest.mock("expo-font", () => ({
