@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { I18nProvider } from "../providers/I18nProvider";
 import { View, ActivityIndicator, StyleSheet, Alert } from "react-native";
 import * as Linking from "expo-linking";
-import { Slot, useRouter, useSegments } from "expo-router";
+import { Slot, useNavigationContainerRef, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as Font from "expo-font";
 import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch";
@@ -18,17 +18,21 @@ import { ensureAdsReady } from "../lib/ads/ads-sdk";
 import { checkIsPremium } from "@swimhub-timer/shared";
 import { parseMeasureUrl } from "../lib/handoff/measure-url";
 import { saveMeasureRequest } from "../stores/measure-request-store";
+import {
+  createWarmMeasureLinkHandler,
+  hasEditingRoute,
+  isMeasureLink,
+} from "../lib/handoff/measure-link";
+import { useEditorStore } from "../stores/editor-store";
 
 /**
- * SwimHub からの計測要求 (swimhubtimer://measure) を検証して保存する。ログイン状態には関係なく
- * 保存するので、ログイン画面に送られても要求は失われない。
- * 返り値は measure の URL を扱ったかどうか。
+ * 起動時 (cold start) に届いた SwimHub からの計測要求 (swimhubtimer://measure) を検証して保存する。
+ * ログイン状態には関係なく保存するので、ログイン画面に送られても要求は失われない。
+ * 起動中 (warm) に届いた要求は MeasureLinkHandler が扱う (編集中なら確認してから切り替える)。
  */
-function receiveMeasureUrl(url: string | null): boolean {
-  if (!url || !url.startsWith("swimhubtimer://measure")) return false;
+function receiveColdStartMeasureUrl(url: string): void {
   const request = parseMeasureUrl(url);
   if (request) saveMeasureRequest(request);
-  return true;
 }
 
 /**
@@ -83,7 +87,10 @@ function receiveMeasureUrl(url: string | null): boolean {
  * showed its own error, so alerting again here would double-notify.
  */
 async function completeAuthDeepLink(url: string | null, isColdStart = false): Promise<void> {
-  if (receiveMeasureUrl(url)) return;
+  if (url && isMeasureLink(url)) {
+    if (isColdStart) receiveColdStartMeasureUrl(url);
+    return;
+  }
   if (!url || !supabase || !url.includes("auth/callback")) return;
   let flaggedRecoveryInThisCall = false;
   try {
@@ -297,6 +304,66 @@ function AuthGate() {
 }
 
 /**
+ * 起動中に SwimHub から計測の依頼が届いたときの受け口 (lib/handoff/measure-link.ts)。
+ * 編集中 (editor・capture・export のどれかが開いている) なら、編集中の動画を閉じてよいかを
+ * 確かめ、OK ならホームまで戻して編集の状態を消してから依頼を保存する。編集画面が2つ
+ * 重ならないように、依頼の URL では expo-router に遷移させない (app/+native-intent.tsx)。
+ */
+const EDITOR_RESET_DELAY_MS = 600;
+
+function MeasureLinkHandler() {
+  const router = useRouter();
+  const navigationRef = useNavigationContainerRef();
+  const { isAuthenticated } = useAuth();
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const handle = createWarmMeasureLinkHandler({
+      getRootState: () => (navigationRef.isReady() ? navigationRef.getRootState() : undefined),
+      isAuthenticated: () => isAuthenticatedRef.current,
+      confirmReplace: (onConfirm, onCancel) => {
+        Alert.alert(
+          i18n.t("handoff.replaceEditingTitle"),
+          i18n.t("handoff.replaceEditingMessage"),
+          [
+            { text: i18n.t("common.cancel"), style: "cancel", onPress: onCancel },
+            {
+              text: i18n.t("handoff.replaceEditingConfirm"),
+              style: "destructive",
+              onPress: onConfirm,
+            },
+          ],
+          // Android でダイアログの外や戻るボタンで閉じたときもキャンセル扱いにする
+          { cancelable: true, onDismiss: onCancel },
+        );
+      },
+      // 一番下 (ホーム) まで戻す。崩れたスタック (途中にホームが挟まる) でも全部閉じる
+      dismissToHome: () => {
+        if (router.canDismiss()) router.dismissAll();
+      },
+      // 閉じるアニメーションの間はまだ編集画面が描画されているので、終わってから消す。
+      // その間に新しい編集が始まっていたら消さない (新しい編集は自分で reset している)。
+      resetEditor: () => {
+        setTimeout(() => {
+          const state = navigationRef.isReady() ? navigationRef.getRootState() : undefined;
+          if (!hasEditingRoute(state)) useEditorStore.getState().reset();
+        }, EDITOR_RESET_DELAY_MS);
+      },
+      saveRequest: saveMeasureRequest,
+    });
+    const sub = Linking.addEventListener("url", (e) => {
+      if (isMeasureLink(e.url)) handle(e.url);
+    });
+    return () => sub.remove();
+  }, [router, navigationRef]);
+
+  return null;
+}
+
+/**
  * 広告 SDK の準備（同意取得 → 初期化）を起動時に済ませておく。
  * Google の推奨どおり同意情報は起動ごとに更新し、同意フォームが必要なら表示する。
  * プランが確定するまで（ログイン画面・サブスク取得中）は待ち、Premium なら何もしない
@@ -338,6 +405,7 @@ export default function RootLayout() {
       <AuthProvider>
         <StatusBar style="dark" />
         <AdsBootstrap />
+        <MeasureLinkHandler />
         <AuthGate />
       </AuthProvider>
     </I18nProvider>

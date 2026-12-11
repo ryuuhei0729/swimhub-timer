@@ -20,6 +20,7 @@ jest.mock("react-i18next", () => ({
 }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useNavigationContainerRef: () => ({ isReady: () => false, getRootState: () => undefined }),
 }));
 jest.mock("../contexts/AuthProvider", () => ({
   useAuth: () => ({

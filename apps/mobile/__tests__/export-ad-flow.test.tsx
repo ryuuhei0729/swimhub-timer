@@ -9,6 +9,7 @@
 
 import { act, render, fireEvent, waitFor } from "@testing-library/react-native";
 import ExportScreen from "../app/(app)/export";
+import { ExportPreview } from "../components/export/ExportPreview";
 import { useEditorStore, MOBILE_DEFAULT_STOPWATCH_CONFIG } from "../stores/editor-store";
 import type { AdState } from "../lib/ads/rewarded-ad";
 
@@ -193,6 +194,86 @@ it("途中で閉じたら自動で再表示せず、もう一度選べるボタ�
 
   await fireEvent.press(screen.getByText("exportScreen.watchAdAndSave"));
   expect(mockAdShow).toHaveBeenCalledTimes(2);
+});
+
+describe("書き出した動画のプレビュー", () => {
+  it("広告の視聴前でも開ける (保存・共有は出さない)", async () => {
+    const screen = await render(<ExportScreen />);
+    await act(async () => {
+      mockSetAdState("loaded");
+    });
+    await fireEvent.press(screen.getByText("exportScreen.startExport"));
+    await fireEvent.press(screen.getByText("exportScreen.watchAdAndSave"));
+    await act(async () => {
+      mockSetAdState("dismissed");
+    });
+
+    await waitFor(() => expect(screen.getByTestId("export-preview-thumbnail")).toBeTruthy());
+    expect(screen.queryByText("exportScreen.saveToLibrary")).toBeNull();
+    expect(screen.queryByTestId("video-view-fullscreen")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("export-preview-thumbnail"));
+    expect(screen.getByTestId("video-view-fullscreen")).toBeTruthy();
+    // 全画面とサムネイルの VideoView を同時には出さない
+    expect(screen.queryByTestId("video-view-thumbnail")).toBeNull();
+    expect(screen.queryByText("exportScreen.saveToLibrary")).toBeNull();
+  });
+
+  it("プレビューを開いている間は広告を出さず、閉じ終わってから出す", async () => {
+    // 広告がまだ読み込み中のうちに選び、書き出しが先に終わる
+    const screen = await renderAndPressExport();
+    await fireEvent.press(screen.getByText("exportScreen.watchAdAndSave"));
+    await waitFor(() => expect(screen.getByTestId("export-preview-thumbnail")).toBeTruthy());
+    await fireEvent.press(screen.getByTestId("export-preview-thumbnail"));
+
+    await act(async () => {
+      mockSetAdState("loaded");
+    });
+    expect(mockAdShow).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("export-preview-close"));
+    // iOS: 閉じるを押した時点 (閉じアニメーションの最中) ではまだ出さない
+    expect(mockAdShow).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockAdShow).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    // 視聴なしで保存を許可してはいない
+    expect(screen.queryByText("exportScreen.saveToLibrary")).toBeNull();
+  });
+
+  it("プレビューを見ている最中に保存が許可されても、プレビューは開いたまま続く", async () => {
+    // 広告の読み込み中に選ぶ → 書き出し完了 → プレビューを開く → 読み込み失敗で保存を許可
+    const screen = await renderAndPressExport();
+    await fireEvent.press(screen.getByText("exportScreen.watchAdAndSave"));
+    await waitFor(() => expect(screen.getByTestId("export-preview-thumbnail")).toBeTruthy());
+    await fireEvent.press(screen.getByTestId("export-preview-thumbnail"));
+
+    await act(async () => {
+      mockSetAdState("error");
+    });
+    await waitFor(() => expect(screen.getByText("exportScreen.saveToLibrary")).toBeTruthy(), {
+      timeout: 5000,
+    });
+    expect(screen.getByTestId("video-view-fullscreen")).toBeTruthy();
+  });
+
+  it("開いたままアンマウントされたら、閉じたと伝える", async () => {
+    const onOpenChange = jest.fn();
+    const screen = await render(<ExportPreview uri="/mock/output.mp4" onOpenChange={onOpenChange} />);
+    await fireEvent.press(screen.getByTestId("export-preview-thumbnail"));
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+
+    await screen.unmount();
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("Premium: 完了画面にプレビューと保存ボタンが並ぶ", async () => {
+    mockAuth = {
+      ...FREE_AUTH,
+      subscription: { plan: "premium", status: "active", premiumExpiresAt: null },
+    };
+    const screen = await renderAndPressExport();
+    await waitFor(() => expect(screen.getByText("exportScreen.saveToLibrary")).toBeTruthy());
+    expect(screen.getByTestId("export-preview-thumbnail")).toBeTruthy();
+  });
 });
 
 it("「Premium で広告なし」でペイウォールへ遷移し、書き出しはしない", async () => {

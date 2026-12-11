@@ -34,6 +34,7 @@ jest.mock("expo-router", () => {
   const ReactActual = jest.requireActual("react") as typeof import("react");
   return {
     Slot: () => null,
+    useNavigationContainerRef: () => ({ isReady: () => false, getRootState: () => undefined }),
     useRouter: () => mockRouter,
     useSegments: () =>
       ReactActual.useSyncExternalStore(
