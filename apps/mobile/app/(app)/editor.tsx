@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   // Room for the taller pinned AddMarkAtPlayheadBar (seek row + add button).
   tabContentInnerWithAddBar: {
-    paddingBottom: 170,
+    paddingBottom: 185,
   },
   exportBar: {
     position: "absolute",

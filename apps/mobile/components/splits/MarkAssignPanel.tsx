@@ -18,19 +18,13 @@ const BULK_INTERVALS = [25, 50, 100] as const;
 /** Same palette as SwimHub's NumberStepper (−/+ enabled / disabled). */
 const STEP_ICON = "#2563EB";
 const STEP_ICON_DISABLED = "#D1D5DB";
-const NUDGES = [
-  { label: "-0.1", delta: -0.1 },
-  { label: "-0.01", delta: -0.01 },
-  { label: "+0.01", delta: 0.01 },
-  { label: "+0.1", delta: 0.1 },
-] as const;
 
 /**
  * Editor panel for split times, shared by both entry points: times captured on
  * the camera screen arrive without distances, and times can be added at the
  * playhead (pinned AddMarkAtPlayheadBar) — e.g. for an imported video. The
- * user fills distances (−/+, typed, or "every 25/50/100m"), fine-tunes any
- * time against the video, then confirms — which produces the same
+ * user fills distances (−/+, typed, or "every 25/50/100m"), adds an optional
+ * memo, then confirms — which produces the same
  * splits/finish state the result view and export expect. The last mark in time order is the
  * finish, and its distance is the race distance.
  */
@@ -47,7 +41,6 @@ export function MarkAssignPanel() {
   const marks = useEditorStore((s) => s.capturedMarks);
   const startTime = useEditorStore((s) => s.startTime);
   const setCapturedMarkDistance = useEditorStore((s) => s.setCapturedMarkDistance);
-  const setCapturedMarkTime = useEditorStore((s) => s.setCapturedMarkTime);
   const setCapturedMarkMemo = useEditorStore((s) => s.setCapturedMarkMemo);
   const removeCapturedMark = useEditorStore((s) => s.removeCapturedMark);
   const assignCapturedDistances = useEditorStore((s) => s.assignCapturedDistances);
@@ -58,6 +51,8 @@ export function MarkAssignPanel() {
   // Raw text per mark so partial input like "12." survives re-renders.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
+  // 備考の入力欄を開いているマーク。カードを低く保つため、普段は「+ 備考」の文字だけ出す。
+  const [memoOpenId, setMemoOpenId] = useState<string | null>(null);
   const inputRefs = useRef<Record<string, ComponentRef<typeof TextInput> | null>>({});
 
   const start = startTime ?? 0;
@@ -97,10 +92,9 @@ export function MarkAssignPanel() {
     inputRefs.current[next.id]?.focus();
   };
 
-  const shiftTime = (id: string, videoTime: number) => {
-    const next = Math.max(0, Math.round(videoTime * 1000) / 1000);
-    setCapturedMarkTime(id, next);
-    seekVideoAndPause(next);
+  const openMemo = (id: string, videoTime: number) => {
+    select(id, videoTime);
+    setMemoOpenId(id);
   };
 
   const bulkAssign = (interval: number) => {
@@ -157,143 +151,139 @@ export function MarkAssignPanel() {
           const draft = drafts[mark.id];
           const distanceText = draft ?? (mark.distance !== null ? String(mark.distance) : "");
           const atMin = mark.distance !== null && mark.distance <= DISTANCE_STEP;
+          const memoOpen = memoOpenId === mark.id;
+          const hasMemo = mark.memo.trim() !== "";
           return (
             <View
               key={mark.id}
               style={[styles.row, selected && styles.rowSelected]}
               testID={`mark-row-${index}`}
             >
-              <Pressable style={styles.rowMain} onPress={() => select(mark.id, mark.videoTime)}>
-                <View style={[styles.badge, isFinish && styles.badgeFinish]}>
-                  <Text style={[styles.badgeText, isFinish && styles.badgeTextFinish]}>
-                    {isFinish ? t("markAssign.goal") : t("markAssign.lapN", { n: index + 1 })}
-                  </Text>
-                </View>
-                <View style={styles.times}>
-                  <Text style={[styles.time, beforeStart && styles.timeInvalid]}>
-                    {formatTime(Math.max(0, elapsed))}
-                  </Text>
-                  {index > 0 && lap > 0 && (
-                    <Text style={styles.lap}>
-                      {t("splits.lap")}: {formatTime(lap)}
+              <View style={styles.rowTop}>
+                <Pressable style={styles.rowMain} onPress={() => select(mark.id, mark.videoTime)}>
+                  <View style={[styles.badge, isFinish && styles.badgeFinish]}>
+                    <Text style={[styles.badgeText, isFinish && styles.badgeTextFinish]}>
+                      {isFinish ? t("markAssign.goal") : t("markAssign.lapN", { n: index + 1 })}
                     </Text>
-                  )}
-                  {mark.memo.trim() !== "" && (
-                    <Text style={styles.memoText} numberOfLines={1}>
-                      {mark.memo}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.distanceWrap}>
-                  {/* −/+ stepper in one box, like SwimHub's NumberStepper */}
-                  <View
-                    style={[
-                      styles.stepper,
-                      attempted && mark.distance === null && styles.stepperError,
-                    ]}
-                  >
-                    <Pressable
-                      style={styles.stepBtn}
-                      onPress={() => stepMarkDistance(index, -1)}
-                      disabled={atMin}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("markAssign.decrease")}
-                      hitSlop={4}
-                      testID={`mark-distance-dec-${index}`}
-                    >
-                      <Ionicons
-                        name="remove"
-                        size={16}
-                        color={atMin ? STEP_ICON_DISABLED : STEP_ICON}
-                      />
-                    </Pressable>
-                    <TextInput
-                      // Remount when the field becomes / stops being the last one:
-                      // iOS builds the keyboard toolbar (Next / Done) once per field.
-                      key={isFinish ? "last" : "next"}
-                      ref={(r) => {
-                        inputRefs.current[mark.id] = r;
-                      }}
-                      style={styles.distanceInput}
-                      value={distanceText}
-                      onChangeText={(text) => changeDistance(mark.id, text)}
-                      onFocus={() => select(mark.id, mark.videoTime)}
-                      // The number pad has no return key: with returnKeyType set,
-                      // iOS adds a toolbar button above the keyboard that submits.
-                      returnKeyType={isFinish ? "done" : "next"}
-                      inputAccessoryViewButtonLabel={
-                        isFinish ? t("markAssign.done") : t("markAssign.next")
-                      }
-                      submitBehavior={isFinish ? "blurAndSubmit" : "submit"}
-                      onSubmitEditing={() => focusNextField(index)}
-                      placeholder={t("markAssign.distancePlaceholder")}
-                      placeholderTextColor={colors.muted}
-                      keyboardType="decimal-pad"
-                      testID={`mark-distance-${index}`}
-                    />
-                    <Pressable
-                      style={styles.stepBtn}
-                      onPress={() => stepMarkDistance(index, 1)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("markAssign.increase")}
-                      hitSlop={4}
-                      testID={`mark-distance-inc-${index}`}
-                    >
-                      <Ionicons name="add" size={16} color={STEP_ICON} />
-                    </Pressable>
                   </View>
-                  <Text style={styles.unit}>m</Text>
-                </View>
-              </Pressable>
-
-              {selected && (
-                <View style={styles.tools}>
-                  <View style={styles.nudgeRow}>
-                    {NUDGES.map(({ label, delta }) => (
+                  <View style={styles.times}>
+                    <Text style={[styles.time, beforeStart && styles.timeInvalid]}>
+                      {formatTime(Math.max(0, elapsed))}
+                    </Text>
+                    <View style={styles.subRow}>
+                      {index > 0 && lap > 0 && (
+                        <Text style={styles.lap}>
+                          {t("splits.lap")}: {formatTime(lap)}
+                        </Text>
+                      )}
+                      {!memoOpen && (
+                        <Pressable
+                          style={styles.memoToggle}
+                          onPress={() => openMemo(mark.id, mark.videoTime)}
+                          hitSlop={6}
+                          accessibilityRole="button"
+                          testID={`mark-memo-toggle-${index}`}
+                        >
+                          <Text
+                            style={hasMemo ? styles.memoText : styles.memoAdd}
+                            numberOfLines={1}
+                          >
+                            {hasMemo ? mark.memo : t("markAssign.addMemo")}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  </View>
+                  <View style={styles.distanceWrap}>
+                    {/* −/+ stepper in one box, like SwimHub's NumberStepper */}
+                    <View
+                      style={[
+                        styles.stepper,
+                        attempted && mark.distance === null && styles.stepperError,
+                      ]}
+                    >
                       <Pressable
-                        key={label}
-                        style={styles.nudgeBtn}
-                        onPress={() => shiftTime(mark.id, mark.videoTime + delta)}
+                        style={styles.stepBtn}
+                        onPress={() => stepMarkDistance(index, -1)}
+                        disabled={atMin}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("markAssign.decrease")}
+                        hitSlop={4}
+                        testID={`mark-distance-dec-${index}`}
                       >
-                        <Text style={styles.nudgeText}>{label}</Text>
+                        <Ionicons
+                          name="remove"
+                          size={16}
+                          color={atMin ? STEP_ICON_DISABLED : STEP_ICON}
+                        />
                       </Pressable>
-                    ))}
+                      <TextInput
+                        // Remount when the field becomes / stops being the last one:
+                        // iOS builds the keyboard toolbar (Next / Done) once per field.
+                        key={isFinish ? "last" : "next"}
+                        ref={(r) => {
+                          inputRefs.current[mark.id] = r;
+                        }}
+                        style={styles.distanceInput}
+                        value={distanceText}
+                        onChangeText={(text) => changeDistance(mark.id, text)}
+                        onFocus={() => select(mark.id, mark.videoTime)}
+                        // The number pad has no return key: with returnKeyType set,
+                        // iOS adds a toolbar button above the keyboard that submits.
+                        returnKeyType={isFinish ? "done" : "next"}
+                        inputAccessoryViewButtonLabel={
+                          isFinish ? t("markAssign.done") : t("markAssign.next")
+                        }
+                        submitBehavior={isFinish ? "blurAndSubmit" : "submit"}
+                        onSubmitEditing={() => focusNextField(index)}
+                        placeholder={t("markAssign.distancePlaceholder")}
+                        placeholderTextColor={colors.muted}
+                        keyboardType="decimal-pad"
+                        testID={`mark-distance-${index}`}
+                      />
+                      <Pressable
+                        style={styles.stepBtn}
+                        onPress={() => stepMarkDistance(index, 1)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("markAssign.increase")}
+                        hitSlop={4}
+                        testID={`mark-distance-inc-${index}`}
+                      >
+                        <Ionicons name="add" size={16} color={STEP_ICON} />
+                      </Pressable>
+                    </View>
+                    <Text style={styles.unit}>m</Text>
                   </View>
-                  <TextInput
-                    style={styles.memoInput}
-                    value={mark.memo}
-                    onChangeText={(text) => setCapturedMarkMemo(mark.id, text)}
-                    placeholder={t("splits.memoPlaceholder")}
-                    placeholderTextColor={colors.muted}
-                    returnKeyType="done"
-                    testID={`mark-memo-${index}`}
-                  />
-                  <View style={styles.toolRow}>
-                    <Pressable
-                      style={styles.toolBtn}
-                      // Read on press: subscribing would re-render every row
-                      // ~20×/s while the video plays.
-                      onPress={() => shiftTime(mark.id, useEditorStore.getState().currentVideoTime)}
-                      testID={`mark-set-current-${index}`}
-                    >
-                      <Ionicons name="locate-outline" size={14} color={colors.primary} />
-                      <Text style={styles.toolBtnText}>{t("markAssign.setToCurrent")}</Text>
-                    </Pressable>
-                    <Pressable
-                      style={styles.toolBtn}
-                      onPress={() => {
-                        setSelectedId(null);
-                        removeCapturedMark(mark.id);
-                      }}
-                      testID={`mark-delete-${index}`}
-                    >
-                      <Ionicons name="trash-outline" size={14} color={colors.destructive} />
-                      <Text style={[styles.toolBtnText, styles.deleteText]}>
-                        {t("markAssign.delete")}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
+                </Pressable>
+                {/* 削除はカード右上。行の高さを増やさないよう、横に並べて上に寄せる */}
+                <Pressable
+                  style={styles.deleteBtn}
+                  onPress={() => {
+                    if (selectedId === mark.id) setSelectedId(null);
+                    if (memoOpenId === mark.id) setMemoOpenId(null);
+                    removeCapturedMark(mark.id);
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("markAssign.delete")}
+                  testID={`mark-delete-${index}`}
+                >
+                  <Ionicons name="close" size={16} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              {memoOpen && (
+                <TextInput
+                  style={styles.memoInput}
+                  value={mark.memo}
+                  onChangeText={(text) => setCapturedMarkMemo(mark.id, text)}
+                  onBlur={() => setMemoOpenId((id) => (id === mark.id ? null : id))}
+                  placeholder={t("splits.memoPlaceholder")}
+                  placeholderTextColor={colors.muted}
+                  returnKeyType="done"
+                  autoFocus
+                  testID={`mark-memo-${index}`}
+                />
               )}
             </View>
           );
@@ -387,12 +377,23 @@ const styles = StyleSheet.create({
   rowSelected: {
     borderColor: colors.primary,
   },
+  rowTop: {
+    flexDirection: "row",
+  },
   rowMain: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    paddingLeft: spacing.md,
+  },
+  deleteBtn: {
+    alignSelf: "flex-start",
+    // 距離の「+」の押し間違いで消さないよう離す (選ばずに押せ、確認も無いため)
+    marginLeft: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   badge: {
     minWidth: 52,
@@ -415,6 +416,19 @@ const styles = StyleSheet.create({
   },
   times: {
     flex: 1,
+  },
+  subRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  memoToggle: {
+    flexShrink: 1,
+  },
+  memoAdd: {
+    fontSize: fontSize.xs,
+    fontWeight: "600",
+    color: colors.primary,
   },
   time: {
     fontSize: fontSize.md,
@@ -448,7 +462,7 @@ const styles = StyleSheet.create({
   stepper: {
     flexDirection: "row",
     alignItems: "stretch",
-    height: 36,
+    height: 32,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: "#D1D5DB",
@@ -467,12 +481,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.muted,
   },
-  tools: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-  },
   memoInput: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
     height: 36,
     paddingHorizontal: spacing.sm,
     fontSize: fontSize.sm,
@@ -485,44 +496,6 @@ const styles = StyleSheet.create({
   memoText: {
     fontSize: fontSize.xs,
     color: colors.muted,
-  },
-  nudgeRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-  },
-  nudgeBtn: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  nudgeText: {
-    fontSize: fontSize.xs,
-    fontFamily: "monospace",
-    color: colors.textSecondary,
-    fontWeight: "600",
-  },
-  toolRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  toolBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  toolBtnText: {
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: colors.primary,
-  },
-  deleteText: {
-    color: colors.destructive,
   },
   error: {
     fontSize: fontSize.sm,
