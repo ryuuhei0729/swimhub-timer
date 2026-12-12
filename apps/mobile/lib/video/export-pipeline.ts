@@ -1026,10 +1026,15 @@ export async function exportVideoWithStopwatch(
 
 /**
  * Save the exported video to the device's photo library.
+ *
+ * expo-media-library 58 から、旧 API (saveToLibraryAsync など) を "expo-media-library" から
+ * 呼ぶと実行時に例外を投げる。旧 API は "expo-media-library/legacy" から読み込む。
+ * 保存だけなので、権限は「追加のみ」(writeOnly) を求める。
  */
 export async function saveToPhotoLibrary(filePath: string): Promise<void> {
-  const MediaLibrary = require("expo-media-library") as typeof import("expo-media-library");
-  const { status } = await MediaLibrary.requestPermissionsAsync();
+  const MediaLibrary =
+    require("expo-media-library/legacy") as typeof import("expo-media-library/legacy");
+  const { status } = await MediaLibrary.requestPermissionsAsync(true);
   if (status !== "granted") {
     throw new PhotoLibraryPermissionError();
   }
