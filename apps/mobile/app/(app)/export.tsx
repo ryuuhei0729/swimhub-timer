@@ -35,9 +35,11 @@ import {
   type AdState,
   type RewardedAdController,
 } from "../../lib/ads/rewarded-ad";
+import { createExportProgressTracker } from "../../lib/video/export-progress";
 import { hasActiveEntitlement } from "../../lib/revenucat";
 import { requestStoreReviewOnce } from "../../lib/storeReview";
 import { colors, spacing, radius, fontSize } from "../../lib/theme";
+import { ExportPreview } from "../../components/export/ExportPreview";
 import { ExportUpsellBanner } from "../../components/plan/ExportUpsellBanner";
 import { HandoffSheetModal } from "../../components/handoff/HandoffSheetModal";
 import { useSwimHubHandoff } from "../../hooks/useSwimHubHandoff";
@@ -119,6 +121,8 @@ export default function ExportScreen() {
   // ユーザーが「広告を見て保存」を選んだ（読み込み完了次第表示してよい）
   const [adOptedIn, setAdOptedIn] = useState(false);
   const [showAdChoice, setShowAdChoice] = useState(false);
+  // 書き出した動画の全画面プレビューを開いている (広告の視聴前でも見られる)
+  const [previewOpen, setPreviewOpen] = useState(false);
   // プラン取得が未確定のまま書き出したときに、RevenueCat で Premium と確認できた
   const [premiumByEntitlement, setPremiumByEntitlement] = useState(false);
 
@@ -205,10 +209,13 @@ export default function ExportScreen() {
   }, [adFree, disposeAdController]);
 
   // Show the ad once it's loaded — but only after the user chose to watch it.
+  // 全画面プレビューを見ている間は出さず、閉じ終わってから出す (previewOpen は iOS では
+  // Modal が閉じ終わるまで true。閉じかけの画面と競合すると広告の表示に失敗し、失敗は
+  // 「広告を出せない → 視聴なしで保存を許可」に倒れる)。
   useEffect(() => {
-    if (!adOptedIn || adState !== "loaded" || !adPending) return;
+    if (!adOptedIn || adState !== "loaded" || !adPending || previewOpen) return;
     adControllerRef.current?.show().catch(() => setAdUnavailable(true));
-  }, [adOptedIn, adState, adPending]);
+  }, [adOptedIn, adState, adPending, previewOpen]);
 
   // Closed before earning the reward: do NOT re-show automatically. Preload a
   // fresh ad and let the user choose again (watch ad / go Premium) from the UI.
@@ -313,6 +320,8 @@ export default function ExportScreen() {
     setIsExporting(true);
     setProgress(0);
     setError(null);
+    // 描画とエンコードの2工程を1本のバーにまとめる (2周して見えないように)。
+    const progressTracker = createExportProgressTracker(setProgress);
 
     // --- Capture summary PNG (only when finished) ---
     // If pre-capture (on mount) already produced a URI, reuse it. Otherwise
@@ -417,9 +426,7 @@ export default function ExportScreen() {
             watermarkIcon: null, // watermark stays a separate FFmpeg overlay
             // Surface render progress so the UI isn't frozen at 0% during the
             // (potentially long) headless PNG-sequence render.
-            onProgress: (done, total) => {
-              if (total > 0) setProgress(done / total);
-            },
+            onProgress: progressTracker.overlay,
           });
           timerSequenceDir = seq.dir;
           // Static "0:00" pre-roll covering [0, seqStart): the preview shows
@@ -479,6 +486,7 @@ export default function ExportScreen() {
     // --- Start encoding ---
     try {
       const durationMs = duration * 1000;
+      progressTracker.startEncode();
       const path = await exportVideoWithStopwatch(
         videoUri,
         startTime,
@@ -489,7 +497,7 @@ export default function ExportScreen() {
         resolvedSettings,
         (timeMs) => {
           if (durationMs > 0) {
-            setProgress(Math.min(timeMs / durationMs, 1));
+            progressTracker.encode(timeMs / durationMs);
           }
         },
         showWatermark,
@@ -771,12 +779,20 @@ export default function ExportScreen() {
       {/* Progress / waiting for ad / done / export button */}
       {isExporting || (exportComplete && !canProceed) ? (
         <View style={styles.progressSection}>
-          <Text style={styles.progressText}>
-            {t("exportScreen.encodingPercent", { percent: progressPercent })}
-          </Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-          </View>
+          {outputPath !== null ? (
+            // 書き出しは済み、広告の視聴待ち。プレビューは視聴前でも見られる
+            // (保存・共有は視聴後)。
+            <ExportPreview uri={outputPath} onOpenChange={setPreviewOpen} />
+          ) : (
+            <>
+              <Text style={styles.progressText}>
+                {t("exportScreen.encodingPercent", { percent: progressPercent })}
+              </Text>
+              <View style={styles.progressBar}>
+                <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
+              </View>
+            </>
+          )}
           {adPending && !adOptedIn ? (
             // Closed the ad early → let them choose again (never auto re-show).
             <View style={styles.adRetrySection}>
@@ -796,9 +812,9 @@ export default function ExportScreen() {
             <Text style={styles.adWaitText}>{t("exportScreen.adWatchPrompt")}</Text>
           ) : null}
         </View>
-      ) : canProceed ? (
+      ) : canProceed && outputPath !== null ? (
         <View style={styles.doneSection}>
-          <Text style={styles.doneText}>{t("exportScreen.complete")}</Text>
+          <ExportPreview uri={outputPath} onOpenChange={setPreviewOpen} />
           <View style={styles.actionRow}>
             <Pressable style={styles.saveBtn} onPress={handleSaveToLibrary}>
               <Text style={styles.saveBtnText}>{t("exportScreen.saveToLibrary")}</Text>
@@ -1021,11 +1037,6 @@ const styles = StyleSheet.create({
   doneSection: {
     gap: spacing.lg,
     alignItems: "center",
-  },
-  doneText: {
-    fontSize: fontSize.lg,
-    fontWeight: "700",
-    color: colors.success,
   },
   actionRow: {
     flexDirection: "row",

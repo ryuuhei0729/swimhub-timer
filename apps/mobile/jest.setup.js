@@ -61,3 +61,27 @@ jest.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: {},
   NotificationFeedbackType: {},
 }));
+
+// 書き出し画面のプレビュー (ExportPreview) が使う。ネイティブの再生は読み込まず、
+// VideoView は testID 付きの View に置き換える。
+jest.mock("expo-video", () => {
+  const { View } = require("react-native");
+  const React = require("react");
+  const player = { play: jest.fn(), pause: jest.fn(), currentTime: 0, loop: false, muted: false };
+  return {
+    __mockPlayer: player,
+    useVideoPlayer: (_source, setup) => {
+      setup?.(player);
+      return player;
+    },
+    VideoView: (props) =>
+      React.createElement(View, {
+        testID: props.nativeControls ? "video-view-fullscreen" : "video-view-thumbnail",
+      }),
+  };
+});
+
+// ライブラリ同梱のモック: Provider が無くても insets 0 を返し、SafeAreaView などは実物のまま。
+jest.mock("react-native-safe-area-context", () =>
+  require("react-native-safe-area-context/jest/mock").default,
+);

@@ -27,10 +27,17 @@ import * as Linking from "expo-linking";
 import { supabase } from "../lib/supabase";
 import { isPasswordRecoveryPending, setPasswordRecoveryPending } from "../lib/passwordRecovery";
 
+// 起動中の計測の依頼 (MeasureLinkHandler) が見るナビゲーションの状態は、テストごとに変えられる。
+let mockRootState: unknown = { routes: [{ name: "(app)", state: { routes: [{ name: "index" }] } }] };
+const mockRouter = { replace: jest.fn(), dismissAll: jest.fn(), canDismiss: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
   Slot: () => null,
-  useRouter: () => ({ replace: jest.fn() }),
+  useRouter: () => mockRouter,
   useSegments: () => [],
+  useNavigationContainerRef: () => ({
+    isReady: () => true,
+    getRootState: () => mockRootState,
+  }),
 }));
 
 jest.mock("expo-font", () => ({
@@ -250,17 +257,121 @@ describe("RootLayout — swimhubtimer://measure の受信 (条件 33)", () => {
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
   });
 
-  it("起動中に届いた URL (url イベント) の要求を保存する", async () => {
-    await render(<RootLayout />);
+  // url イベントの購読は認証のリンク用と計測の依頼用の2つあるので、届いた URL を全部に渡す
+  const deliverWarmUrl = async (url: string) => {
     const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
       string,
       (e: { url: string }) => void,
     ][];
-    const urlHandler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
-    expect(urlHandler).toBeDefined();
+    const handlers = listenerCalls.filter(([eventName]) => eventName === "url").map(([, h]) => h);
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const h of handlers) await h({ url });
+  };
+  const EDITING_STATE = {
+    routes: [{ name: "(app)", state: { routes: [{ name: "index" }, { name: "editor" }] } }],
+  };
+  const HOME_STATE = { routes: [{ name: "(app)", state: { routes: [{ name: "index" }] } }] };
 
-    await urlHandler!({ url: MEASURE_URL });
+  beforeEach(() => {
+    mockRootState = HOME_STATE;
+  });
+
+  it("起動中に届いた URL (url イベント) の要求を保存する", async () => {
+    mockLayoutAuth = { user: { id: "user-1" }, isAuthenticated: true, loading: false };
+    await render(<RootLayout />);
+    await deliverWarmUrl(MEASURE_URL);
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+  });
+
+  describe("編集中に届いた依頼", () => {
+    let alertSpy: jest.SpyInstance;
+    beforeEach(() => {
+      mockLayoutAuth = { user: { id: "user-1" }, isAuthenticated: true, loading: false };
+      mockRootState = EDITING_STATE;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Alert } = require("react-native") as typeof import("react-native");
+      alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    });
+    afterEach(() => alertSpy.mockRestore());
+
+    type AlertButtons = { text?: string; onPress?: () => void; style?: string }[];
+    const pressAlertButton = (style: "cancel" | "destructive") => {
+      const buttons = alertSpy.mock.calls[0]?.[2] as AlertButtons;
+      buttons.find((b) => b.style === style)!.onPress!();
+    };
+
+    it("確認を出し、答えるまでは保存も遷移もしない", async () => {
+      await render(<RootLayout />);
+      await deliverWarmUrl(MEASURE_URL);
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const i18n = (require("../lib/i18n") as typeof import("../lib/i18n")).default;
+      expect(alertSpy.mock.calls[0]?.[0]).toBe(i18n.t("handoff.replaceEditingTitle"));
+      expect(measureStore().getMeasureRequest()).toBeNull();
+      expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+    });
+
+    it("「閉じて始める」でホームまで戻し、要求を保存する", async () => {
+      await render(<RootLayout />);
+      await deliverWarmUrl(MEASURE_URL);
+      pressAlertButton("destructive");
+
+      expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+      expect(measureStore().getMeasureRequest()).toEqual(EXPECTED);
+    });
+
+    it("閉じたあと、編集の画面が無くなってから編集の状態を消す", async () => {
+      jest.useFakeTimers();
+      try {
+        const { useEditorStore } = jest.requireActual<typeof import("../stores/editor-store")>(
+          "../stores/editor-store",
+        );
+        useEditorStore.setState({ videoUri: "file:///old.mp4", startTime: 3 });
+        await render(<RootLayout />);
+        await deliverWarmUrl(MEASURE_URL);
+        pressAlertButton("destructive");
+
+        // 閉じるアニメーションの間はまだ消さない
+        expect(useEditorStore.getState().videoUri).toBe("file:///old.mp4");
+        mockRootState = HOME_STATE;
+        jest.advanceTimersByTime(1000);
+        expect(useEditorStore.getState().videoUri).toBeNull();
+        expect(useEditorStore.getState().startTime).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("閉じるまでの間に新しい編集が始まっていたら、その状態は消さない", async () => {
+      jest.useFakeTimers();
+      try {
+        const { useEditorStore } = jest.requireActual<typeof import("../stores/editor-store")>(
+          "../stores/editor-store",
+        );
+        await render(<RootLayout />);
+        await deliverWarmUrl(MEASURE_URL);
+        pressAlertButton("destructive");
+
+        // 新しい編集が始まった (editor がまた開いている)
+        useEditorStore.setState({ videoUri: "file:///new.mp4" });
+        mockRootState = EDITING_STATE;
+        jest.advanceTimersByTime(1000);
+        expect(useEditorStore.getState().videoUri).toBe("file:///new.mp4");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("キャンセルなら編集を続け、要求は保存しない", async () => {
+      await render(<RootLayout />);
+      await deliverWarmUrl(MEASURE_URL);
+      pressAlertButton("cancel");
+
+      expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+      expect(measureStore().getMeasureRequest()).toBeNull();
+    });
   });
 
   it("returnUrl が一致しない要求は保存しない", async () => {
