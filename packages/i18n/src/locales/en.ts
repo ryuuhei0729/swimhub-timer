@@ -248,6 +248,14 @@ const en: TranslationShape = {
     logout: "Log Out",
     logoutTitle: "Log Out",
     logoutConfirm: "Are you sure you want to log out?",
+    deepLinkAlreadyLoggedIn: {
+      title: "You're already logged in",
+      message: "To use this link, log out first and open it again.",
+    },
+    guardianNotAllowed: {
+      title: "Parent accounts can't log in",
+      description: "Parent accounts can only be used in the SwimHub app, so they can't be used with SwimHub Timer.",
+    },
     entry: {
       title: "SwimHub Timer",
       withApple: "Continue with Apple",
@@ -350,6 +358,7 @@ const en: TranslationShape = {
       unsupportedResponseType: "Unsupported response type",
       invalidScope: "Invalid scope",
       sessionNotFound: "Session not found",
+      deepLinkFailed: "Failed to process the authentication link. Please try again.",
       emailNotConfirmed: "Invalid email or password. Please check your input and try again.",
       userNotFound: "User not found",
       weakPassword: "Password is too weak. Please use a stronger password.",

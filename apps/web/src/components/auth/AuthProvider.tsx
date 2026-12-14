@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams, useRouter } from "next/navigation";
 import { createContext, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
 import type { UserPlan, SubscriptionStatus, SubscriptionInfo } from "@swimhub-timer/shared";
 import type { TimerWebAuthContextValue } from "@swimhub-timer/shared/types/auth";
@@ -16,6 +17,9 @@ export const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getSupabaseBrowserClient() ?? null, []);
   const { user, loading } = useAuthState(supabase);
+  const router = useRouter();
+  const params = useParams();
+  const locale = (params.locale as string) || "ja";
   const [plan, setPlan] = useState<UserPlan>("guest");
   const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
@@ -138,9 +142,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Clear all caches
     useEditorStore.getState().reset();
-    await clearIdb().catch(() => {});
+    // indexedDB が使えない環境では clear() が同期的に投げるので、Promise の中で呼んで拒否に揃える
+    await Promise.resolve().then(() => clearIdb()).catch(() => {});
     delete window.__supabase_timer_client__;
   }, []);
+
+  // 保護者アカウントは使えない。user が決まったら判定し、保護者なら signOut (local) してログイン画面へ送る。
+  // 判定のエラーでは締め出さない (API が 403 で止める)
+  useEffect(() => {
+    if (!supabase || !user) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.rpc("is_guardian_account");
+      if (cancelled) return;
+      if (error) {
+        console.error("is_guardian_account の判定エラー:", error);
+        return;
+      }
+      if (data === true) {
+        await signOut();
+        router.replace(`/${locale}/login?error=guardian_not_allowed`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user, signOut, router, locale]);
 
   return (
     <AuthContext.Provider

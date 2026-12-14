@@ -21,8 +21,10 @@
  * 生成し、実際のモック関数への参照はモック済みモジュールを require して取り出す。
  */
 import React from "react";
-import { render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import RootLayout from "../app/_layout";
+import i18n from "../lib/i18n";
 import * as Linking from "expo-linking";
 import { supabase } from "../lib/supabase";
 import { isPasswordRecoveryPending, setPasswordRecoveryPending } from "../lib/passwordRecovery";
@@ -65,6 +67,8 @@ jest.mock("../lib/supabase", () => ({
       verifyOtp: jest.fn(),
       exchangeCodeForSession: jest.fn(),
       setSession: jest.fn(),
+      // F6: ログイン中かは getSession で決める (PM の裁定)。既定は未ログイン
+      getSession: jest.fn(),
     },
   },
 }));
@@ -97,6 +101,12 @@ jest.mock("expo-linking", () => {
 const mockVerifyOtp = supabase!.auth.verifyOtp as jest.Mock;
 const mockExchangeCodeForSession = supabase!.auth.exchangeCodeForSession as jest.Mock;
 const mockSetSession = supabase!.auth.setSession as jest.Mock;
+const mockGetSession = supabase!.auth.getSession as jest.Mock;
+const NO_SESSION = { data: { session: null }, error: null };
+const A_SESSION = {
+  data: { session: { access_token: "current-user-token", user: { id: "current-user" } } },
+  error: null,
+};
 const setInitialUrl = (Linking as unknown as { __setInitialUrl: (url: string | null) => void })
   .__setInitialUrl;
 
@@ -108,6 +118,7 @@ beforeEach(() => {
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
   mockExchangeCodeForSession.mockResolvedValue({ data: {}, error: null });
   mockSetSession.mockResolvedValue({ data: {}, error: null });
+  mockGetSession.mockResolvedValue(NO_SESSION);
 });
 
 describe("RootLayout — completeAuthDeepLink token_hash 分岐", () => {
@@ -279,5 +290,441 @@ describe("RootLayout — swimhubtimer://measure の受信 (条件 33)", () => {
     expect(mockVerifyOtp).not.toHaveBeenCalled();
     expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
     expect(mockSetSession).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Sprint Contract (2026-12-11 セキュリティ修正) F6 — リンクでアカウントが切り替わらない (timer)。
+// PM の裁定 D4: ログイン中に token_hash のリンクが来たら verifyOtp を呼ばずに断る (リンクは使われずに残る)。
+//   切り替えの確認ダイアログは作らない。#access_token を setSession する経路は削除。?code (PKCE) は不変。
+// 「F6 のログイン中の判定」: await supabase.auth.getSession() で決める (React state で決めない)。
+//   timer の処理は AuthProvider の外にあるため。下の「state と getSession が食い違う」テストで確かめる。
+// Alert の文言は本物の i18n (lib/i18n) から引く。キーがあることも i18n.exists で確かめる
+// (キーが無いと i18next はキー文字列を返し、偽の一致になるため)。
+// ---------------------------------------------------------------------------
+describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク", () => {
+  const ALREADY_TITLE = "auth.deepLinkAlreadyLoggedIn.title";
+  const ALREADY_MESSAGE = "auth.deepLinkAlreadyLoggedIn.message";
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  function urlHandler(): (e: { url: string }) => unknown {
+    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
+      string,
+      (e: { url: string }) => unknown,
+    ][];
+    const handler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
+    if (!handler) throw new Error("Linking の url イベントの購読が無い");
+    return handler;
+  }
+
+  /** 「ログイン中です」の Alert が出た回数 (タイトルと本文を本物の訳で照合する) */
+  function alreadyLoggedInAlerts(): number {
+    return alertSpy.mock.calls.filter(
+      (c) => c[0] === i18n.t(ALREADY_TITLE) && c[1] === i18n.t(ALREADY_MESSAGE),
+    ).length;
+  }
+
+  /** 非同期の処理が落ち着くのを待つ (呼ばれないことを確かめる前に使う) */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  describe("F6-1 ログイン中 (getSession にセッションあり) の token_hash リンクは断る", () => {
+    it("i18n に auth.deepLinkAlreadyLoggedIn.{title,message} がある", () => {
+      expect(i18n.exists(ALREADY_TITLE)).toBe(true);
+      expect(i18n.exists(ALREADY_MESSAGE)).toBe(true);
+    });
+
+    it.each(["magiclink", "signup", "recovery", "email_change", "email"])(
+      "起動時の URL (type=%s): verifyOtp を呼ばず、「ログイン中です」の Alert を1回出す",
+      async (type) => {
+        mockGetSession.mockResolvedValue(A_SESSION);
+        setInitialUrl(`swimhubtimer://auth/callback?token_hash=attacker-hash&type=${type}`);
+        render(<RootLayout />);
+
+        await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+        await settle();
+        expect(mockVerifyOtp).not.toHaveBeenCalled();
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("起動中に届いた URL (url イベント) でも verifyOtp を呼ばず Alert を出す", async () => {
+      mockGetSession.mockResolvedValue(A_SESSION);
+      render(<RootLayout />);
+      await settle();
+
+      await urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=attacker-hash&type=magiclink" });
+
+      await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+    });
+
+    it("type=recovery を断ったときは、パスワード再設定の保留フラグを立てない (次の画面遷移を乗っ取らない)", async () => {
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=attacker-hash&type=recovery");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+      expect(isPasswordRecoveryPending()).toBe(false);
+    });
+
+    it("断ったリンクは処理済みとして記録しない: ログアウト後に同じリンクを開き直すと verifyOtp する", async () => {
+      const url = "swimhubtimer://auth/callback?token_hash=reopen-hash&type=signup";
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl(url);
+      render(<RootLayout />);
+      await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+
+      // ログアウトした後に、同じリンクをもう一度開く
+      mockGetSession.mockResolvedValue(NO_SESSION);
+      await urlHandler()({ url });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
+      expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "reopen-hash" });
+    });
+
+    // v2 の裁定: getSession がエラーのときはログイン中とみなして断る (verifyOtp を呼ばない)
+    it.each([
+      ["エラーを返す", () => mockGetSession.mockResolvedValue({ data: { session: null }, error: { message: "storage read failed" } })],
+      ["例外を投げる", () => mockGetSession.mockRejectedValue(new Error("storage read failed"))],
+    ])("getSession が%sときはログイン中とみなし、verifyOtp を呼ばずに断る", async (_label, arrange) => {
+      arrange();
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=any-hash&type=recovery");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+      await settle();
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+      expect(isPasswordRecoveryPending()).toBe(false);
+    });
+
+    it("React の state が未ログインでも、getSession にセッションがあれば断る (コールドスタートで state より先に走る)", async () => {
+      mockLayoutAuth = SIGNED_OUT_LAYOUT_AUTH;
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=attacker-hash&type=magiclink");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+    });
+  });
+
+  // Sprint Contract v3 の差し戻し R1: 処理中の印は await (getSession) より前に同期で付け、ログイン中で断るときだけ外す。
+  // 印が無いと、getInitialURL と url イベントの両方から同じリンクが届いたとき verifyOtp が2回走り、
+  // 2回目は使用済みのトークンで失敗して「処理に失敗」の Alert まで出る (F6-5 の Alert が入ったので目に見える)。
+  describe("R1 同じ token_hash のリンクが同時に2回届いても verifyOtp は1回", () => {
+    const URL_SIGNUP = "swimhubtimer://auth/callback?token_hash=concurrent-hash&type=signup";
+
+    /** 本物の Supabase と同じく、同じ token_hash の2回目は使用済みとして失敗する */
+    function verifyOtpConsumesToken() {
+      const used = new Set<string>();
+      mockVerifyOtp.mockImplementation(async ({ token_hash }: { token_hash: string }) => {
+        if (used.has(token_hash)) {
+          return { data: null, error: { message: "Token has expired or is invalid", code: "otp_expired" } };
+        }
+        used.add(token_hash);
+        return { data: {}, error: null };
+      });
+    }
+
+    it("未ログイン: getSession の判定待ちの間に url イベントからも同じリンクが届いても、verifyOtp は1回で、失敗の Alert も出ない", async () => {
+      let releaseSession: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        releaseSession = resolve;
+      });
+      mockGetSession.mockImplementation(async () => {
+        await gate;
+        return NO_SESSION;
+      });
+      verifyOtpConsumesToken();
+      setInitialUrl(URL_SIGNUP);
+      await render(<RootLayout />);
+      // 1本目 (getInitialURL) が getSession の判定待ちに入ってから、2本目 (url イベント) を届ける
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      await act(async () => {
+        void urlHandler()({ url: URL_SIGNUP });
+      });
+      await act(async () => {
+        releaseSession();
+      });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
+      await settle();
+      expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
+
+    // v3: 印は「ログイン中で断るときだけ外す」。verifyOtp の後に外すと、1本目が終わってから届いた2本目が
+    // 使用済みのトークンで失敗し、確認できたのに「処理に失敗」の Alert が出る
+    it("未ログイン: 1本目の処理が終わった後に同じリンクが届いても verifyOtp は1回で、失敗の Alert も出ない", async () => {
+      verifyOtpConsumesToken();
+      setInitialUrl(URL_SIGNUP);
+      await render(<RootLayout />);
+      await act(async () => {
+        void urlHandler()({ url: URL_SIGNUP });
+      });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
+      await settle();
+      expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
+
+    it("type=recovery: 1本目の処理が終わった後に同じリンクが届いても verifyOtp は1回で、保留フラグは立ったまま (2本目の失敗で下ろされない)", async () => {
+      const url = "swimhubtimer://auth/callback?token_hash=concurrent-recovery&type=recovery";
+      verifyOtpConsumesToken();
+      setInitialUrl(url);
+      await render(<RootLayout />);
+      await act(async () => {
+        void urlHandler()({ url });
+      });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
+      await settle();
+      expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+      expect(isPasswordRecoveryPending()).toBe(true);
+    });
+
+    // 印は「成功したら残し、ログイン中で断ったとき・verifyOtp が失敗したときは外す」(_layout.tsx)。
+    // 失敗で外さないと、通信エラーなどで失敗したリンクをアプリの再起動まで開き直せない
+    it.each([
+      ["エラーを返した", () => mockVerifyOtp.mockResolvedValueOnce({ data: null, error: { message: "Network request failed" } })],
+      ["例外を投げた", () => mockVerifyOtp.mockRejectedValueOnce(new TypeError("Network request failed"))],
+    ])("verifyOtp が%sリンクは、同じリンクを開き直すともう一度 verifyOtp する", async (_label, failOnce) => {
+      failOnce();
+      mockVerifyOtp.mockResolvedValueOnce({ data: {}, error: null });
+      setInitialUrl(URL_SIGNUP);
+      await render(<RootLayout />);
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
+      // 1回目は失敗の Alert が出る
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+
+      // 同じリンクを開き直す
+      await act(async () => {
+        await urlHandler()({ url: URL_SIGNUP });
+      });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(2));
+      expect(mockVerifyOtp).toHaveBeenLastCalledWith({ type: "signup", token_hash: "concurrent-hash" });
+      await settle();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("別の token_hash のリンクは、それぞれ verifyOtp する (印はリンクごと)", async () => {
+      verifyOtpConsumesToken();
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=hash-a&type=signup");
+      await render(<RootLayout />);
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        void urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=hash-b&type=signup" });
+      });
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(2));
+      expect(mockVerifyOtp.mock.calls.map((c) => (c[0] as { token_hash: string }).token_hash)).toEqual([
+        "hash-a",
+        "hash-b",
+      ]);
+    });
+  });
+
+  describe("F6-2 未ログインなら従来どおり verifyOtp する", () => {
+    it.each(["signup", "recovery", "email_change"])("type=%s は verifyOtp を呼び、「ログイン中です」は出さない", async (type) => {
+      setInitialUrl(`swimhubtimer://auth/callback?token_hash=own-hash&type=${type}`);
+      render(<RootLayout />);
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledWith({ type, token_hash: "own-hash" }));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+    });
+
+    it("React の state がログイン中でも、getSession が空なら verifyOtp する (state で決めない)", async () => {
+      mockLayoutAuth = { user: { id: "stale-user" }, isAuthenticated: true, loading: false };
+      mockGetSession.mockResolvedValue(NO_SESSION);
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=own-hash&type=signup");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "own-hash" }));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+    });
+
+    it("パスワード再設定 (type=recovery) は従来どおり保留フラグを立ててから verifyOtp する", async () => {
+      let pendingWhenVerified: boolean | null = null;
+      mockVerifyOtp.mockImplementation(async () => {
+        pendingWhenVerified = isPasswordRecoveryPending();
+        return { data: {}, error: null };
+      });
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=own-hash&type=recovery");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
+      expect(pendingWhenVerified).toBe(true);
+    });
+  });
+
+  describe("F6-3 #access_token のリンクでは setSession しない", () => {
+    const FRAGMENT_URLS = [
+      ["フラグメントのトークン", "swimhubtimer://auth/callback#access_token=attacker-at&refresh_token=attacker-rt&type=magiclink"],
+      ["recovery のフラグメント", "swimhubtimer://auth/callback#access_token=attacker-at&refresh_token=attacker-rt&type=recovery"],
+      ["?type=recovery とフラグメント", "swimhubtimer://auth/callback?type=recovery#access_token=attacker-at&refresh_token=attacker-rt"],
+    ] as const;
+
+    it.each(FRAGMENT_URLS)("未ログイン・%s: setSession を呼ばない", async (_label, url) => {
+      setInitialUrl(url);
+      render(<RootLayout />);
+      await settle();
+
+      expect(mockSetSession).not.toHaveBeenCalled();
+      expect(isPasswordRecoveryPending()).toBe(false);
+    });
+
+    it.each(FRAGMENT_URLS)("ログイン中・%s: setSession を呼ばない", async (_label, url) => {
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl(url);
+      render(<RootLayout />);
+      await settle();
+
+      expect(mockSetSession).not.toHaveBeenCalled();
+    });
+
+    it("起動中に届いた URL (url イベント) でも setSession を呼ばない", async () => {
+      render(<RootLayout />);
+      await settle();
+      await urlHandler()({ url: FRAGMENT_URLS[0][1] });
+      await settle();
+
+      expect(mockSetSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("F6-4 ?code (PKCE) と計測要求の deep link は不変", () => {
+    it("ログイン中でも ?code は従来どおり exchangeCodeForSession し、「ログイン中です」は出さない", async () => {
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl("swimhubtimer://auth/callback?code=f6-pkce-code-001");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(mockExchangeCodeForSession).toHaveBeenCalledWith("f6-pkce-code-001"));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+    });
+
+    it("ログイン中でも計測要求 (swimhubtimer://measure) は保存し、認証の処理も Alert もしない", async () => {
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const store = require("../stores/measure-request-store") as typeof import("../stores/measure-request-store");
+      /* eslint-enable @typescript-eslint/no-require-imports */
+      store.clearMeasureRequest();
+      const requestId = "0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f";
+      const returnUrl = `swimhub://timer-result/${requestId}`;
+      mockGetSession.mockResolvedValue(A_SESSION);
+      setInitialUrl(
+        `swimhubtimer://measure?requestId=${requestId}&distance=100&returnUrl=${encodeURIComponent(returnUrl)}`,
+      );
+      render(<RootLayout />);
+
+      await waitFor(() => expect(store.getMeasureRequest()).toEqual({ requestId, distance: 100, returnUrl }));
+      await settle();
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+      expect(mockSetSession).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("F6-5 (v2) 失敗の Alert の本文は auth.errors.deepLinkFailed、#error=… も失敗として知らせる", () => {
+    const FAILED = "auth.errors.deepLinkFailed";
+    /** 本文が「認証リンクの処理に失敗」の Alert が出た回数 */
+    const failedAlerts = () => alertSpy.mock.calls.filter((c) => c[1] === i18n.t(FAILED)).length;
+
+    it("i18n に auth.errors.deepLinkFailed がある", () => {
+      expect(i18n.exists(FAILED)).toBe(true);
+    });
+
+    it("verifyOtp がエラーを返したときの Alert の本文は deepLinkFailed", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: null, error: { message: "Email link is invalid or has expired" } });
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=expired-hash&type=signup");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(failedAlerts()).toBe(1));
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["起動時の URL", true],
+      ["起動中に届いた URL", false],
+    ])("%s: #error=… (期限切れ) は deepLinkFailed の Alert を1回出し、セッションには触れない", async (_label, coldStart) => {
+      const url =
+        "swimhubtimer://auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+      if (coldStart) setInitialUrl(url);
+      render(<RootLayout />);
+      if (!coldStart) {
+        await settle();
+        await urlHandler()({ url });
+      }
+
+      await waitFor(() => expect(failedAlerts()).toBe(1));
+      await settle();
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(mockSetSession).not.toHaveBeenCalled();
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+      expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    });
+
+    it("type=recovery の #error=… では、パスワード再設定の保留フラグを立てない", async () => {
+      setInitialUrl("swimhubtimer://auth/callback?type=recovery#error=access_denied&error_code=otp_expired");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(failedAlerts()).toBe(1));
+      expect(isPasswordRecoveryPending()).toBe(false);
+    });
+
+    it("エラーもトークンも無い auth/callback では Alert を出さない", async () => {
+      setInitialUrl("swimhubtimer://auth/callback");
+      render(<RootLayout />);
+      await settle();
+
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("F6-5 未ログインでリンクの処理に失敗したら Alert を出す (今は無言)", () => {
+    it("起動時の URL: verifyOtp がエラーを返したら Alert を1回出す (「ログイン中です」ではない)", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: null, error: { message: "Email link is invalid or has expired", code: "otp_expired" } });
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=expired-hash&type=signup");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+      const [title, message] = alertSpy.mock.calls[0] as [unknown, unknown];
+      expect(typeof title).toBe("string");
+      expect(typeof message).toBe("string");
+      expect((message as string).trim()).not.toBe("");
+    });
+
+    it("起動中に届いた URL: verifyOtp がエラーを返しても Alert を1回出す", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: null, error: { message: "Token has expired or is invalid" } });
+      render(<RootLayout />);
+      await settle();
+      await urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=expired-hash&type=recovery" });
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+      // 失敗した recovery の保留フラグは従来どおり下ろす
+      expect(isPasswordRecoveryPending()).toBe(false);
+    });
+
+    it("verifyOtp が例外を投げても Alert を1回出す", async () => {
+      mockVerifyOtp.mockRejectedValue(new TypeError("Network request failed"));
+      setInitialUrl("swimhubtimer://auth/callback?token_hash=any-hash&type=signup");
+      render(<RootLayout />);
+
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+      expect(alreadyLoggedInAlerts()).toBe(0);
+    });
   });
 });

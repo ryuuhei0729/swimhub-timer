@@ -5,6 +5,7 @@ export const PASSWORD_MIN_LENGTH = 6;
 
 // エラーコードを安全なメッセージに変換（swim-hub の errorMap に準拠）
 const ERROR_CODE_KEYS: Record<string, string> = {
+  guardian_not_allowed: "auth.guardianNotAllowed.description",
   access_denied: "auth.errors.accessDenied",
   invalid_request: "auth.errors.invalidRequest",
   server_error: "auth.errors.serverError",

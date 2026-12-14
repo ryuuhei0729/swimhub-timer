@@ -249,6 +249,14 @@ const de: TranslationShape = {
     logout: "Abmelden",
     logoutTitle: "Abmelden",
     logoutConfirm: "Möchten Sie sich wirklich abmelden?",
+    deepLinkAlreadyLoggedIn: {
+      title: "Sie sind bereits angemeldet",
+      message: "Um diesen Link zu verwenden, melden Sie sich zuerst ab und öffnen Sie ihn dann erneut.",
+    },
+    guardianNotAllowed: {
+      title: "Anmeldung mit einem Elternkonto nicht möglich",
+      description: "Elternkonten sind nur für die SwimHub-App vorgesehen und können in SwimHub Timer nicht verwendet werden.",
+    },
     entry: {
       title: "SwimHub Timer",
       withApple: "Weiter mit Apple",
@@ -353,6 +361,7 @@ const de: TranslationShape = {
       unsupportedResponseType: "Nicht unterstützter Antworttyp",
       invalidScope: "Ungültiger Geltungsbereich",
       sessionNotFound: "Sitzung nicht gefunden",
+      deepLinkFailed: "Verarbeitung des Authentifizierungslinks fehlgeschlagen. Bitte versuchen Sie es erneut.",
       emailNotConfirmed: "Ungültige E-Mail oder ungültiges Passwort. Bitte prüfen Sie Ihre Eingabe und versuchen Sie es erneut.",
       userNotFound: "Benutzer nicht gefunden",
       weakPassword: "Das Passwort ist zu schwach. Bitte verwenden Sie ein stärkeres Passwort.",

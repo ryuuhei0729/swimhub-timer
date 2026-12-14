@@ -245,6 +245,14 @@ const ja = {
     logout: "ログアウト",
     logoutTitle: "ログアウト",
     logoutConfirm: "ログアウトしますか？",
+    deepLinkAlreadyLoggedIn: {
+      title: "ログイン中です",
+      message: "このリンクを使うには、ログアウトしてからもう一度開いてください。",
+    },
+    guardianNotAllowed: {
+      title: "保護者アカウントではログインできません",
+      description: "保護者アカウントは SwimHub アプリ専用のため、SwimHub Timer では使えません。",
+    },
     entry: {
       title: "SwimHub Timer",
       withApple: "Appleで続ける",
@@ -348,6 +356,7 @@ const ja = {
       unsupportedResponseType: "サポートされていないレスポンスタイプです",
       invalidScope: "無効なスコープです",
       sessionNotFound: "セッションが見つかりません",
+      deepLinkFailed: "認証リンクの処理に失敗しました。もう一度お試しください。",
       emailNotConfirmed:
         "メールアドレスまたはパスワードが正しくありません。入力内容を確認してから再度お試しください。",
       userNotFound: "ユーザーが見つかりません",

@@ -247,6 +247,14 @@ const ko: TranslationShape = {
     logout: "로그아웃",
     logoutTitle: "로그아웃",
     logoutConfirm: "로그아웃하시겠습니까?",
+    deepLinkAlreadyLoggedIn: {
+      title: "이미 로그인되어 있습니다",
+      message: "이 링크를 사용하려면 먼저 로그아웃한 후 다시 열어 주세요.",
+    },
+    guardianNotAllowed: {
+      title: "보호자 계정으로는 로그인할 수 없습니다",
+      description: "보호자 계정은 SwimHub 앱 전용이므로 SwimHub Timer에서는 사용할 수 없습니다.",
+    },
     entry: {
       title: "SwimHub Timer",
       withApple: "Apple로 계속하기",
@@ -350,6 +358,7 @@ const ko: TranslationShape = {
       unsupportedResponseType: "지원되지 않는 응답 유형입니다",
       invalidScope: "유효하지 않은 스코프입니다",
       sessionNotFound: "세션을 찾을 수 없습니다",
+      deepLinkFailed: "인증 링크 처리에 실패했습니다. 다시 시도해 주세요.",
       emailNotConfirmed:
         "이메일 주소 또는 비밀번호가 올바르지 않습니다. 입력 내용을 확인한 후 다시 시도해 주세요.",
       userNotFound: "사용자를 찾을 수 없습니다",

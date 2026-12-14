@@ -9,7 +9,7 @@ import { ChakraPetch_700Bold } from "@expo-google-fonts/chakra-petch";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { AuthProvider, useAuth } from "../contexts/AuthProvider";
 import { supabase } from "../lib/supabase";
-import { extractTokensFromUrl, isEmailOtpLinkType, claimOAuthCode } from "../lib/google-auth";
+import { isEmailOtpLinkType, claimOAuthCode } from "../lib/google-auth";
 import { setPasswordRecoveryPending, usePasswordRecoveryPending } from "../lib/passwordRecovery";
 import { colors } from "../lib/theme";
 import i18n from "../lib/i18n";
@@ -29,6 +29,21 @@ function receiveMeasureUrl(url: string | null): boolean {
   const request = parseMeasureUrl(url);
   if (request) saveMeasureRequest(request);
   return true;
+}
+
+/** ログイン中か。取得に失敗 (エラー・例外) したときはログイン中とみなす */
+async function hasSession(): Promise<boolean> {
+  if (!supabase) return true;
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    return !!error || !!data.session;
+  } catch {
+    return true;
+  }
+}
+
+function alertDeepLinkFailed(): void {
+  Alert.alert(i18n.t("common.error"), i18n.t("auth.errors.deepLinkFailed"));
 }
 
 /**
@@ -59,10 +74,7 @@ function receiveMeasureUrl(url: string | null): boolean {
  * already-signed-in user (PM-verified Critical). Since the `token_hash`
  * branch above already returns for anything with a `token_hash`, any `code`
  * reaching this point is assumed to be an OAuth callback.
- * Fragment tokens (implicit flow) are still handled below as a last-resort
- * fallback.
- * Without handling these the link opened the web LP and the sign-up happy
- * path dead-ended.
+ * Fragment tokens (implicit flow) are no longer accepted (no setSession).
  *
  * Password recovery links use the same callback URL, so we flag them via
  * setPasswordRecoveryPending *before* establishing the session — AuthGate
@@ -74,6 +86,11 @@ function receiveMeasureUrl(url: string | null): boolean {
  * reset-password. Only cleared when *this* call set it, so an unrelated
  * confirmation-link failure never wipes out a real pending recovery.
  *
+ * `claimedTokenHashes` は処理中・成功済みの token_hash (RootLayout が1つ持つ)。同じリンクが
+ * getInitialURL と url イベントから同時に届いても verifyOtp を1回にするため、await より前に同期で
+ * 印を付ける。成功したら残し、ログイン中で断ったとき・verifyOtp が失敗したときは外す
+ * (ログアウト後や通信が戻ってから開き直せる)。
+ *
  * `isColdStart` (same convention as scanner's `_layout.tsx`) is `true` only
  * when this call originated from `Linking.getInitialURL()` (app launched
  * from a killed state). It gates the OAuth safety-net failure Alert below:
@@ -82,7 +99,11 @@ function receiveMeasureUrl(url: string | null): boolean {
  * `addEventListener("url", …)` path) that context is alive and already
  * showed its own error, so alerting again here would double-notify.
  */
-async function completeAuthDeepLink(url: string | null, isColdStart = false): Promise<void> {
+async function completeAuthDeepLink(
+  url: string | null,
+  claimedTokenHashes: Set<string>,
+  isColdStart = false,
+): Promise<void> {
   if (receiveMeasureUrl(url)) return;
   if (!url || !supabase || !url.includes("auth/callback")) return;
   let flaggedRecoveryInThisCall = false;
@@ -101,16 +122,37 @@ async function completeAuthDeepLink(url: string | null, isColdStart = false): Pr
     const tokenHash = typeof tokenHashParam === "string" ? tokenHashParam : null;
 
     if (tokenHash && emailOtpType) {
+      // ログイン中は、別のアカウントのリンクで切り替わらないよう verifyOtp を呼ばずに断る。
+      // 判定は React state ではなく getSession で行う (この処理は AuthProvider の外にあり、
+      // コールドスタートでは state より先に走る)。取得に失敗したときはログイン中とみなす。
+      if (claimedTokenHashes.has(tokenHash)) return;
+      claimedTokenHashes.add(tokenHash);
+      if (await hasSession()) {
+        claimedTokenHashes.delete(tokenHash);
+        Alert.alert(
+          i18n.t("auth.deepLinkAlreadyLoggedIn.title"),
+          i18n.t("auth.deepLinkAlreadyLoggedIn.message"),
+        );
+        return;
+      }
       if (emailOtpType === "recovery") {
         setPasswordRecoveryPending(true);
         flaggedRecoveryInThisCall = true;
       }
-      const { error } = await supabase.auth.verifyOtp({
-        type: emailOtpType,
-        token_hash: tokenHash,
-      });
-      if (error && flaggedRecoveryInThisCall) {
-        setPasswordRecoveryPending(false);
+      let failed = false;
+      try {
+        const { error } = await supabase.auth.verifyOtp({
+          type: emailOtpType,
+          token_hash: tokenHash,
+        });
+        failed = !!error;
+      } catch {
+        failed = true;
+      }
+      if (failed) {
+        claimedTokenHashes.delete(tokenHash);
+        if (flaggedRecoveryInThisCall) setPasswordRecoveryPending(false);
+        alertDeepLinkFailed();
       }
       return;
     }
@@ -191,20 +233,10 @@ async function completeAuthDeepLink(url: string | null, isColdStart = false): Pr
       }
       return;
     }
-    const tokens = extractTokensFromUrl(url);
-    if (tokens.accessToken && tokens.refreshToken) {
-      if (isRecoveryLink || tokens.recoveryType === "recovery") {
-        setPasswordRecoveryPending(true);
-        flaggedRecoveryInThisCall = true;
-      }
-      const { error } = await supabase.auth.setSession({
-        access_token: tokens.accessToken,
-        refresh_token: tokens.refreshToken,
-      });
-      if (error && flaggedRecoveryInThisCall) {
-        setPasswordRecoveryPending(false);
-      }
-    }
+    // #access_token / #refresh_token (implicit flow) で setSession する経路は無い。
+    // 別アカウントのトークンを URL だけでセッションにできてしまうため削除した。
+    // メールのリンクが期限切れなどのときは #error=… が届くので、失敗として知らせる。
+    if (/[#&]error=/.test(url)) alertDeepLinkFailed();
   } catch {
     // Invalid/expired link — leave the user on the auth screen to retry.
     if (flaggedRecoveryInThisCall) {
@@ -227,7 +259,7 @@ Font.loadAsync({
 Font.loadAsync({ ChakraPetch_700Bold }).catch(() => {});
 
 function AuthGate() {
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, guardianCheckPending } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const redirectDone = useRef(false);
@@ -235,7 +267,8 @@ function AuthGate() {
   const passwordRecoveryPending = usePasswordRecoveryPending();
 
   useEffect(() => {
-    if (loading) return;
+    // 保護者かどうかの判定が終わるまでは何も決めない (アプリ本体へ送らない)
+    if (loading || guardianCheckPending) return;
 
     // 認証状態が変化したときだけリダイレクトフラグをリセット (下の常時ガードが早めに
     // return しても、認証状態の変化を取りこぼさないよう先に評価する)
@@ -283,9 +316,16 @@ function AuthGate() {
         router.replace("/(app)");
       }
     }
-  }, [user, isAuthenticated, loading, segments, router, passwordRecoveryPending]);
+  }, [user, isAuthenticated, loading, guardianCheckPending, segments, router, passwordRecoveryPending]);
 
-  if (loading) {
+  // アプリ本体 ((app)) を描画しない間はスピナーを出す: 判定中 (guardianCheckPending) と、未ログインで
+  // 上の effect が get-started へ送るまでの間 (締め出した直後に (app) が一瞬描画されるのを防ぐ)。
+  // Slot を外すのは (app) に居るときだけにする。リンクで開いた存在しない経路 (auth/callback) など
+  // (app) 以外で Slot を外すと、ナビゲータが付いていない間の router.replace が効かず、
+  // segments が変わらないので effect も再実行されず、画面が取り残される。
+  const hideApp = segments[0] === "(app)" && (guardianCheckPending || !isAuthenticated);
+
+  if (loading || hideApp) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -323,13 +363,15 @@ export default function RootLayout() {
   // Complete auth deep links (email confirmation / password reset): the cold-
   // start URL (isColdStart=true, see completeAuthDeepLink's doc comment)
   // plus any received while the app is open (isColdStart defaults to false).
+  const claimedTokenHashesRef = useRef(new Set<string>());
   useEffect(() => {
+    const claimed = claimedTokenHashesRef.current;
     Linking.getInitialURL()
-      .then((url) => completeAuthDeepLink(url, true))
+      .then((url) => completeAuthDeepLink(url, claimed, true))
       .catch(() => {
         // 初期 URL の取得に失敗した場合は認証画面のまま再試行させる
       });
-    const sub = Linking.addEventListener("url", (e) => completeAuthDeepLink(e.url));
+    const sub = Linking.addEventListener("url", (e) => completeAuthDeepLink(e.url, claimed));
     return () => sub.remove();
   }, []);
 

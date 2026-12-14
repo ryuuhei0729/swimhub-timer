@@ -203,3 +203,25 @@ describe("成功条件 13: ログイン済みならホームへ送る", () => {
     await waitFor(() => expect(authPage.router.replace).toHaveBeenCalledWith("/ja"));
   });
 });
+
+// Sprint Contract (2026-12-11 セキュリティ修正) F7-2: 保護者アカウントは AuthProvider でサインアウトされ、
+// /{locale}/login?error=guardian_not_allowed に送られる。ログイン画面はその理由 (auth.guardianNotAllowed) を出す。
+// 汎用のエラー (auth.errors.generic) では「なぜ入れないか」が分からないので、それは出さない。
+describe("F7-2: ?error=guardian_not_allowed で来たら、保護者アカウントでは使えない理由を出す", () => {
+  it.each(["ja", "en"] as const)("%s: auth.guardianNotAllowed.description を出し、汎用のエラーは出さない", async (locale) => {
+    setSearchParams("error=guardian_not_allowed");
+    await renderEntry(locale);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(tr("auth.guardianNotAllowed.description", undefined, locale));
+    expect(alert).not.toHaveTextContent(tr("auth.errors.generic", undefined, locale));
+  });
+
+  it("ja: 保護者のまま (ログイン済み) ではないので、ホームへは送らない", async () => {
+    setSearchParams("error=guardian_not_allowed");
+    await renderEntry("ja");
+
+    await screen.findByRole("alert");
+    expect(authPage.router.replace).not.toHaveBeenCalled();
+  });
+});
