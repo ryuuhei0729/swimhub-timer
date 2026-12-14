@@ -105,12 +105,6 @@ export function StepGuide({ step, finished = false, startLabel, onEditStart }: P
           </Text>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
-          {!finished && (
-            <View style={styles.tipRow} testID="step-tune-tip">
-              <Ionicons name="options-outline" size={12} color={colors.primary} />
-              <Text style={styles.tipText}>{t("editor.stepTune")}</Text>
-            </View>
-          )}
         </View>
       </View>
 
@@ -250,18 +244,6 @@ const styles = StyleSheet.create({
   description: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
-  },
-  tipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    marginTop: 2,
-  },
-  tipText: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    fontWeight: "600",
-    color: colors.primary,
   },
   startRow: {
     flexDirection: "row",

@@ -77,6 +77,9 @@ const styles = StyleSheet.create({
   },
   seekBtn: {
     flex: 1,
+    // 押しやすいよう、以前 (約 29px) の約 1.5 倍の高さにする
+    minHeight: 44,
+    justifyContent: "center",
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,
     backgroundColor: colors.surface,
