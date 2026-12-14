@@ -118,15 +118,20 @@ describe("MarkAssignPanel", () => {
     expect(useEditorStore.getState().isFinished).toBe(true);
   });
 
-  it("selecting a time shows fine-tune tools that move it (and seek the video)", async () => {
+  it("selecting a time seeks the video but shows no ±0.1 / ±0.01 or set-to-playhead tools", async () => {
     seed([32, 64]);
-    const { getByText, getByTestId } = await render(<MarkAssignPanel />);
+    const { queryByText, queryByTestId, getByTestId } = await render(<MarkAssignPanel />);
     await fireEvent(getByTestId("mark-distance-0"), "focus");
-    await fireEvent.press(getByText("+0.1"));
-    const s = useEditorStore.getState();
-    expect(s.capturedMarks![0]!.videoTime).toBeCloseTo(32.1);
-    expect(s.pendingVideoSeek).toBeCloseTo(32.1);
+    expect(useEditorStore.getState().pendingVideoSeek).toBeCloseTo(32);
+    for (const label of ["-0.1", "-0.01", "+0.01", "+0.1"]) {
+      expect(queryByText(label)).toBeNull();
+    }
+    expect(queryByTestId("mark-set-current-0")).toBeNull();
+  });
 
+  it("the delete button is on every card without selecting it first", async () => {
+    seed([32, 64]);
+    const { getByTestId } = await render(<MarkAssignPanel />);
     await fireEvent.press(getByTestId("mark-delete-0"));
     expect(useEditorStore.getState().capturedMarks!.map((m) => m.videoTime)).toEqual([64]);
   });
@@ -183,7 +188,7 @@ describe("MarkAssignPanel distance −/+ and keyboard Next", () => {
     expect((focus.mock.contexts[0] as { props: { testID: string } }).props.testID).toBe(
       "mark-distance-1",
     );
-    expect(getByTestId("mark-set-current-1")).toBeTruthy(); // that row is selected too
+    expect(useEditorStore.getState().pendingVideoSeek).toBe(64); // seeks to that row too
   });
 
   it("− is disabled at 25 m", async () => {
@@ -229,12 +234,54 @@ describe("MarkAssignPanel memo", () => {
     mockAuth = { subscription: { plan: "premium", status: "active" }, subscriptionResolved: true };
   });
 
-  it("a selected time's memo is carried into the confirmed splits (and the finish memo)", async () => {
+  it("the memo is folded into a '+ memo' link until tapped", async () => {
+    seed([32, 64]);
+    const { getByTestId, queryByTestId, getAllByText } = await render(<MarkAssignPanel />);
+    expect(queryByTestId("mark-memo-0")).toBeNull();
+    expect(getAllByText("markAssign.addMemo")).toHaveLength(2);
+    await fireEvent(getByTestId("mark-distance-0"), "focus"); // selecting alone doesn't open it
+    expect(queryByTestId("mark-memo-0")).toBeNull();
+    await fireEvent.press(getByTestId("mark-memo-toggle-0"));
+    expect(getByTestId("mark-memo-0")).toBeTruthy();
+    expect(queryByTestId("mark-memo-toggle-0")).toBeNull();
+  });
+
+  it("deleting a card keeps another card's open memo on that same card", async () => {
+    seed([32, 64, 97]);
+    const { getByTestId, queryByTestId } = await render(<MarkAssignPanel />);
+    await fireEvent.press(getByTestId("mark-memo-toggle-1"));
+    await fireEvent.press(getByTestId("mark-delete-0")); // the 64 s card moves up to index 0
+    expect(getByTestId("mark-memo-0")).toBeTruthy();
+    expect(queryByTestId("mark-memo-1")).toBeNull();
+    await fireEvent.changeText(getByTestId("mark-memo-0"), "ここ");
+    expect(useEditorStore.getState().capturedMarks!.map((m) => m.memo)).toEqual(["ここ", ""]);
+  });
+
+  it("deleting the card whose memo is open closes it", async () => {
+    seed([32, 64]);
+    const { getByTestId, queryByTestId } = await render(<MarkAssignPanel />);
+    await fireEvent.press(getByTestId("mark-memo-toggle-0"));
+    await fireEvent.press(getByTestId("mark-delete-0"));
+    expect(queryByTestId("mark-memo-0")).toBeNull();
+    expect(getByTestId("mark-memo-toggle-0")).toBeTruthy();
+  });
+
+  it("a written memo shows in place of the link once the field closes", async () => {
+    seed([32, 64]);
+    const { getByTestId, getByText, queryByTestId } = await render(<MarkAssignPanel />);
+    await fireEvent.press(getByTestId("mark-memo-toggle-0"));
+    await fireEvent.changeText(getByTestId("mark-memo-0"), "ドルフィン5回");
+    await fireEvent(getByTestId("mark-memo-0"), "blur");
+    expect(queryByTestId("mark-memo-0")).toBeNull();
+    expect(getByText("ドルフィン5回")).toBeTruthy();
+  });
+
+  it("memos are carried into the confirmed splits (and the finish memo)", async () => {
     seed([32, 64]);
     const { getByTestId } = await render(<MarkAssignPanel />);
-    await fireEvent(getByTestId("mark-distance-0"), "focus");
+    await fireEvent.press(getByTestId("mark-memo-toggle-0"));
     await fireEvent.changeText(getByTestId("mark-memo-0"), "ドルフィン5回");
-    await fireEvent(getByTestId("mark-distance-1"), "focus");
+    await fireEvent.press(getByTestId("mark-memo-toggle-1"));
     await fireEvent.changeText(getByTestId("mark-memo-1"), " ラスト ");
     await fireEvent.press(getByTestId("mark-bulk-50"));
     await fireEvent.press(getByTestId("mark-confirm"));

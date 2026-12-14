@@ -71,7 +71,7 @@ export function validateCapturedMarks(
   if (sorted.some((m) => !isValidDistance(m.distance))) return "missingDistance";
   if (startTime === null || sorted.some((m) => m.videoTime <= startTime)) return "beforeStart";
   // Two marks at the same instant would make a 0.00 lap (the capture screen
-  // already rejects these; editor adds / nudges can still create them).
+  // already rejects these; adding at the same playhead in the editor can still create them).
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i]!.videoTime <= sorted[i - 1]!.videoTime) return "timeNotIncreasing";
   }

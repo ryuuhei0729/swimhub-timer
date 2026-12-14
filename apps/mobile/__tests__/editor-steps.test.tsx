@@ -80,14 +80,14 @@ it("camera capture (start already set) opens on step 2", async () => {
   expect(screen.getByTestId("step-banner-splits")).toBeTruthy();
 });
 
-it("each step tells how to fine-tune", async () => {
+it("neither step shows the ±0.1 / ±0.01 fine-tune tip", async () => {
   const screen = await render(<EditorScreen />);
-  expect(screen.getByText("editor.stepTune")).toBeTruthy();
+  expect(screen.queryByTestId("step-tune-tip")).toBeNull();
   await act(async () => {
     useEditorStore.getState().setDetectedSignalTime(1.5);
   });
   await fireEvent.press(await screen.findByTestId("signal-confirm"));
-  expect(screen.getByText("editor.stepTune")).toBeTruthy();
+  expect(screen.queryByTestId("step-tune-tip")).toBeNull();
 });
 
 // timer-handoff Contract B6 / 条件 34: SwimHub からの計測要求があるとき、エディタにも

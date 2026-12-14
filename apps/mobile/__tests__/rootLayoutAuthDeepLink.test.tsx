@@ -29,10 +29,17 @@ import * as Linking from "expo-linking";
 import { supabase } from "../lib/supabase";
 import { isPasswordRecoveryPending, setPasswordRecoveryPending } from "../lib/passwordRecovery";
 
+// 起動中の計測の依頼 (MeasureLinkHandler) が見るナビゲーションの状態は、テストごとに変えられる。
+let mockRootState: unknown = { routes: [{ name: "(app)", state: { routes: [{ name: "index" }] } }] };
+const mockRouter = { replace: jest.fn(), dismissAll: jest.fn(), canDismiss: jest.fn(() => true) };
 jest.mock("expo-router", () => ({
   Slot: () => null,
-  useRouter: () => ({ replace: jest.fn() }),
+  useRouter: () => mockRouter,
   useSegments: () => [],
+  useNavigationContainerRef: () => ({
+    isReady: () => true,
+    getRootState: () => mockRootState,
+  }),
 }));
 
 jest.mock("expo-font", () => ({
@@ -109,6 +116,26 @@ const A_SESSION = {
 };
 const setInitialUrl = (Linking as unknown as { __setInitialUrl: (url: string | null) => void })
   .__setInitialUrl;
+
+/**
+ * 起動中に URL が届いた (Linking の url イベント) ことを再現する。url の購読は認証のリンク用 (RootLayout) と
+ * 計測の依頼用 (MeasureLinkHandler) の2つあり、本物の Linking と同じく、購読中 (remove 前) の受け手の全部に同期で渡す。
+ * 最初の1つだけを呼ぶと、子の MeasureLinkHandler の方が先に購読するため、認証のリンクが計測側に渡って黙って
+ * 無視され、認証側の検証が何も走らないまま通ってしまう。
+ */
+function deliverUrlEvent(url: string): Promise<unknown> {
+  const mock = Linking.addEventListener as jest.Mock;
+  const handlers = (mock.mock.calls as [string, (e: { url: string }) => unknown][])
+    .map(([eventName, handler], i) => ({
+      eventName,
+      handler,
+      removed: (mock.mock.results[i]?.value as { remove: jest.Mock }).remove.mock.calls.length > 0,
+    }))
+    .filter(({ eventName, removed }) => eventName === "url" && !removed)
+    .map(({ handler }) => handler);
+  if (handlers.length === 0) throw new Error("Linking の url イベントの購読が無い");
+  return Promise.all(handlers.map((h) => h({ url })));
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -216,15 +243,8 @@ describe("RootLayout — completeAuthDeepLink token_hash 分岐", () => {
     expect(mockExchangeCodeForSession).toHaveBeenCalledWith("dup-guard-code-001");
 
     // 2回目の到着 (Linking の 'url' イベント経由。既に claim 済みの同一 code)。
-    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
-      string,
-      (e: { url: string }) => void,
-    ][];
-    const urlHandler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
-    expect(urlHandler).toBeDefined();
-
     mockExchangeCodeForSession.mockClear();
-    await urlHandler!({ url });
+    await deliverUrlEvent(url);
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     // 2回目は claimOAuthCode が false を返すため、再交換もエラー表示も発生しない
@@ -261,17 +281,111 @@ describe("RootLayout — swimhubtimer://measure の受信 (条件 33)", () => {
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
   });
 
-  it("起動中に届いた URL (url イベント) の要求を保存する", async () => {
-    await render(<RootLayout />);
-    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
-      string,
-      (e: { url: string }) => void,
-    ][];
-    const urlHandler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
-    expect(urlHandler).toBeDefined();
+  const EDITING_STATE = {
+    routes: [{ name: "(app)", state: { routes: [{ name: "index" }, { name: "editor" }] } }],
+  };
+  const HOME_STATE = { routes: [{ name: "(app)", state: { routes: [{ name: "index" }] } }] };
 
-    await urlHandler!({ url: MEASURE_URL });
+  beforeEach(() => {
+    mockRootState = HOME_STATE;
+  });
+
+  it("起動中に届いた URL (url イベント) の要求を保存する", async () => {
+    mockLayoutAuth = { user: { id: "user-1" }, isAuthenticated: true, loading: false };
+    await render(<RootLayout />);
+    await deliverUrlEvent(MEASURE_URL);
     await waitFor(() => expect(measureStore().getMeasureRequest()).toEqual(EXPECTED));
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+  });
+
+  describe("編集中に届いた依頼", () => {
+    let alertSpy: jest.SpyInstance;
+    beforeEach(() => {
+      mockLayoutAuth = { user: { id: "user-1" }, isAuthenticated: true, loading: false };
+      mockRootState = EDITING_STATE;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Alert } = require("react-native") as typeof import("react-native");
+      alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    });
+    afterEach(() => alertSpy.mockRestore());
+
+    type AlertButtons = { text?: string; onPress?: () => void; style?: string }[];
+    const pressAlertButton = (style: "cancel" | "destructive") => {
+      const buttons = alertSpy.mock.calls[0]?.[2] as AlertButtons;
+      buttons.find((b) => b.style === style)!.onPress!();
+    };
+
+    it("確認を出し、答えるまでは保存も遷移もしない", async () => {
+      await render(<RootLayout />);
+      await deliverUrlEvent(MEASURE_URL);
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const i18n = (require("../lib/i18n") as typeof import("../lib/i18n")).default;
+      expect(alertSpy.mock.calls[0]?.[0]).toBe(i18n.t("handoff.replaceEditingTitle"));
+      expect(measureStore().getMeasureRequest()).toBeNull();
+      expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+    });
+
+    it("「閉じて始める」でホームまで戻し、要求を保存する", async () => {
+      await render(<RootLayout />);
+      await deliverUrlEvent(MEASURE_URL);
+      pressAlertButton("destructive");
+
+      expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+      expect(measureStore().getMeasureRequest()).toEqual(EXPECTED);
+    });
+
+    it("閉じたあと、編集の画面が無くなってから編集の状態を消す", async () => {
+      jest.useFakeTimers();
+      try {
+        const { useEditorStore } = jest.requireActual<typeof import("../stores/editor-store")>(
+          "../stores/editor-store",
+        );
+        useEditorStore.setState({ videoUri: "file:///old.mp4", startTime: 3 });
+        await render(<RootLayout />);
+        await deliverUrlEvent(MEASURE_URL);
+        pressAlertButton("destructive");
+
+        // 閉じるアニメーションの間はまだ消さない
+        expect(useEditorStore.getState().videoUri).toBe("file:///old.mp4");
+        mockRootState = HOME_STATE;
+        jest.advanceTimersByTime(1000);
+        expect(useEditorStore.getState().videoUri).toBeNull();
+        expect(useEditorStore.getState().startTime).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("閉じるまでの間に新しい編集が始まっていたら、その状態は消さない", async () => {
+      jest.useFakeTimers();
+      try {
+        const { useEditorStore } = jest.requireActual<typeof import("../stores/editor-store")>(
+          "../stores/editor-store",
+        );
+        await render(<RootLayout />);
+        await deliverUrlEvent(MEASURE_URL);
+        pressAlertButton("destructive");
+
+        // 新しい編集が始まった (editor がまた開いている)
+        useEditorStore.setState({ videoUri: "file:///new.mp4" });
+        mockRootState = EDITING_STATE;
+        jest.advanceTimersByTime(1000);
+        expect(useEditorStore.getState().videoUri).toBe("file:///new.mp4");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("キャンセルなら編集を続け、要求は保存しない", async () => {
+      await render(<RootLayout />);
+      await deliverUrlEvent(MEASURE_URL);
+      pressAlertButton("cancel");
+
+      expect(mockRouter.dismissAll).not.toHaveBeenCalled();
+      expect(measureStore().getMeasureRequest()).toBeNull();
+    });
   });
 
   it("returnUrl が一致しない要求は保存しない", async () => {
@@ -314,16 +428,6 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
     alertSpy.mockRestore();
   });
 
-  function urlHandler(): (e: { url: string }) => unknown {
-    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [
-      string,
-      (e: { url: string }) => unknown,
-    ][];
-    const handler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
-    if (!handler) throw new Error("Linking の url イベントの購読が無い");
-    return handler;
-  }
-
   /** 「ログイン中です」の Alert が出た回数 (タイトルと本文を本物の訳で照合する) */
   function alreadyLoggedInAlerts(): number {
     return alertSpy.mock.calls.filter(
@@ -359,7 +463,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       render(<RootLayout />);
       await settle();
 
-      await urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=attacker-hash&type=magiclink" });
+      await deliverUrlEvent("swimhubtimer://auth/callback?token_hash=attacker-hash&type=magiclink");
 
       await waitFor(() => expect(alreadyLoggedInAlerts()).toBe(1));
       expect(mockVerifyOtp).not.toHaveBeenCalled();
@@ -384,7 +488,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
 
       // ログアウトした後に、同じリンクをもう一度開く
       mockGetSession.mockResolvedValue(NO_SESSION);
-      await urlHandler()({ url });
+      await deliverUrlEvent(url);
 
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
       expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "reopen-hash" });
@@ -451,7 +555,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
         await new Promise((resolve) => setTimeout(resolve, 10));
       });
       await act(async () => {
-        void urlHandler()({ url: URL_SIGNUP });
+        void deliverUrlEvent(URL_SIGNUP);
       });
       await act(async () => {
         releaseSession();
@@ -470,7 +574,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       setInitialUrl(URL_SIGNUP);
       await render(<RootLayout />);
       await act(async () => {
-        void urlHandler()({ url: URL_SIGNUP });
+        void deliverUrlEvent(URL_SIGNUP);
       });
 
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
@@ -485,7 +589,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       setInitialUrl(url);
       await render(<RootLayout />);
       await act(async () => {
-        void urlHandler()({ url });
+        void deliverUrlEvent(url);
       });
 
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
@@ -510,7 +614,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
 
       // 同じリンクを開き直す
       await act(async () => {
-        await urlHandler()({ url: URL_SIGNUP });
+        await deliverUrlEvent(URL_SIGNUP);
       });
 
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(2));
@@ -525,7 +629,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       await render(<RootLayout />);
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(1));
       await act(async () => {
-        void urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=hash-b&type=signup" });
+        void deliverUrlEvent("swimhubtimer://auth/callback?token_hash=hash-b&type=signup");
       });
 
       await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledTimes(2));
@@ -597,7 +701,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
     it("起動中に届いた URL (url イベント) でも setSession を呼ばない", async () => {
       render(<RootLayout />);
       await settle();
-      await urlHandler()({ url: FRAGMENT_URLS[0][1] });
+      await deliverUrlEvent(FRAGMENT_URLS[0][1]);
       await settle();
 
       expect(mockSetSession).not.toHaveBeenCalled();
@@ -664,7 +768,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       render(<RootLayout />);
       if (!coldStart) {
         await settle();
-        await urlHandler()({ url });
+        await deliverUrlEvent(url);
       }
 
       await waitFor(() => expect(failedAlerts()).toBe(1));
@@ -710,7 +814,7 @@ describe("F6 RootLayout — completeAuthDeepLink とログイン中のリンク"
       mockVerifyOtp.mockResolvedValue({ data: null, error: { message: "Token has expired or is invalid" } });
       render(<RootLayout />);
       await settle();
-      await urlHandler()({ url: "swimhubtimer://auth/callback?token_hash=expired-hash&type=recovery" });
+      await deliverUrlEvent("swimhubtimer://auth/callback?token_hash=expired-hash&type=recovery");
 
       await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
       expect(alreadyLoggedInAlerts()).toBe(0);

@@ -5,9 +5,11 @@
  * Expo Router が「Unmatched Route」を出して止まった。未ログインでパスワード再設定のリンクを開くと verifyOtp は
  * 成功するのに再設定画面へ移らず、ログイン中にリンクを断った後も Unmatched に取り残された。
  *
- * 決まり:
+ * 決まり (main の起動中の計測依頼の扱いと合わせた後):
+ *  - 起動中 (initial: false) に届いた計測要求 (swimhubtimer://measure?…) は null (遷移させない。MeasureLinkHandler が扱う)。
+ *    起動時 (initial: true) の計測要求はそのまま返す
  *  - auth/callback を含む URL (クエリ・フラグメント付き、recovery / magiclink / signup / code / #error) は "/" に読み替える
- *  - それ以外 (計測要求 swimhubtimer://measure?… など) は変えない
+ *  - それ以外は変えない
  * リンクの中身は app/_layout.tsx の completeAuthDeepLink が Linking から元の URL で受けるので、ここでは扱わない。
  * Expo Router が渡す path はスキーム付きの URL のことも "/" 始まりのパスのこともあるので、両方の形で確かめる。
  */
@@ -41,10 +43,23 @@ describe("auth/callback を含む URL は / に読み替える", () => {
   });
 });
 
-describe("auth/callback 以外の URL は変えない", () => {
+describe("計測要求は、起動時はそのまま、起動中は null (遷移させない)", () => {
+  const MEASURE_URLS: [string, string][] = [
+    ["スキーム付き", `swimhubtimer://measure?requestId=${REQUEST_ID}&distance=100&returnUrl=${RETURN_URL}`],
+    ["/ 始まりのパス", `/measure?requestId=${REQUEST_ID}&distance=100&returnUrl=${RETURN_URL}`],
+  ];
+
+  it.each(MEASURE_URLS)("%s: 起動時 (initial: true) はそのまま返す", (_label, path) => {
+    expect(redirectSystemPath({ path, initial: true })).toBe(path);
+  });
+
+  it.each(MEASURE_URLS)("%s: 起動中 (initial: false) は null", (_label, path) => {
+    expect(redirectSystemPath({ path, initial: false })).toBeNull();
+  });
+});
+
+describe("auth/callback と起動中の計測要求以外の URL は変えない", () => {
   const OTHER_URLS: [string, string][] = [
-    ["計測要求 (スキーム付き)", `swimhubtimer://measure?requestId=${REQUEST_ID}&distance=100&returnUrl=${RETURN_URL}`],
-    ["計測要求 (/ 始まりのパス)", `/measure?requestId=${REQUEST_ID}&distance=100&returnUrl=${RETURN_URL}`],
     ["ホーム", "/"],
     ["エディタ", "swimhubtimer://editor"],
     ["パスワード再設定の画面そのもの", "/reset-password"],

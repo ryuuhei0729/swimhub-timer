@@ -136,6 +136,7 @@ jest.mock("expo-router", () => {
       if (segments[0] === "(app)") mockNav.appRenders += 1;
       return ReactActual.createElement(Text, { testID: `slot:${segments.join("/")}` });
     },
+    useNavigationContainerRef: () => ({ isReady: () => false, getRootState: () => undefined }),
     useRouter: () => mockRouter,
     useSegments: useNavSegments,
   };
