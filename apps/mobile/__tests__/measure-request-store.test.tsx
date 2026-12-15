@@ -21,6 +21,8 @@ import { AuthProvider, useAuth } from "../contexts/AuthProvider";
 jest.mock("../lib/supabase", () => ({
   supabase: {
     auth: { signOut: jest.fn(async () => ({ error: null })) },
+    // F7: AuthProvider が保護者かを判定する (is_guardian_account)。保護者でないと答える
+    rpc: jest.fn(async () => ({ data: false, error: null })),
     from: jest.fn(() => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
     })),

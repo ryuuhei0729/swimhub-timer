@@ -30,6 +30,8 @@ jest.mock("../lib/supabase", () => ({
   supabase: {
     auth: { signOut: jest.fn() },
     from: jest.fn(),
+    // F7: AuthProvider が保護者かを判定する (is_guardian_account)。保護者でないと答える
+    rpc: jest.fn(async () => ({ data: false, error: null })),
   },
   clearMmkvCaches: jest.fn(),
 }));

@@ -81,6 +81,8 @@ jest.mock("../lib/supabase", () => ({
       verifyOtp: jest.fn(),
       exchangeCodeForSession: jest.fn(),
       setSession: jest.fn(),
+      // F6 でリンクの処理の前に getSession でログイン中かを見るようになる。未ログインを返す
+      getSession: jest.fn(async () => ({ data: { session: null }, error: null })),
     },
   },
 }));

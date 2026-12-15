@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerComponentClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { verifyAuth } from "@/lib/api-helpers";
 import { getStripe } from "@/lib/stripe";
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. 認証チェック
-    const supabase = await createServerComponentClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "認証が必要です" }, { status: 401 });
+    // 1. 認証チェック (Bearer token または cookie。保護者アカウントはここで 403)
+    const authResult = await verifyAuth(request);
+    if ("error" in authResult) {
+      return authResult.error;
     }
+    const { uid, email, supabase } = authResult.result;
 
     // 2. リクエストボディから priceId を取得
     const body = await request.json();
@@ -36,9 +33,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "無効な priceId です" }, { status: 400 });
     }
 
-    // UUID 形式検証 (Issue #2) — user.id を外部呼び出し / DB クエリに渡す前にガード
+    // UUID 形式検証 (Issue #2) — uid を外部呼び出し / DB クエリに渡す前にガード
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID_REGEX.test(user.id)) {
+    if (!UUID_REGEX.test(uid)) {
       return NextResponse.json({ error: "不正なユーザーIDです" }, { status: 400 });
     }
 
@@ -46,7 +43,7 @@ export async function POST(request: NextRequest) {
     const { data: subscription } = (await supabase
       .from("user_subscriptions")
       .select("plan, status, trial_start, stripe_customer_id")
-      .eq("id", user.id)
+      .eq("id", uid)
       .single()) as {
       data: { plan: string; status: string | null; trial_start: string | null; stripe_customer_id: string | null } | null;
       error: unknown;
@@ -76,7 +73,7 @@ export async function POST(request: NextRequest) {
       customerId = subscription.stripe_customer_id;
     } else {
       const existingCustomers = await stripe.customers.search({
-        query: `metadata["supabase_user_id"]:"${user.id}"`,
+        query: `metadata["supabase_user_id"]:"${uid}"`,
       });
 
       if (existingCustomers.data.length > 0) {
@@ -84,18 +81,25 @@ export async function POST(request: NextRequest) {
         customerId = existingCustomers.data[0]!.id;
       } else {
         const newCustomer = await stripe.customers.create({
-          email: user.email,
+          email,
           metadata: {
-            supabase_user_id: user.id,
+            supabase_user_id: uid,
           },
         });
         customerId = newCustomer.id;
       }
 
-      await supabase
+      // 本人のクライアントの UPDATE は 0 行で黙って捨てられていた (Sprint Contract F2) ため、admin で保存する。
+      // 保存できないと退会時に Stripe の顧客を見つけられず請求が続くので、保存に失敗したら Checkout を作らない
+      const { data: saved, error: saveError } = await createAdminClient()
         .from("user_subscriptions")
         .update({ stripe_customer_id: customerId })
-        .eq("id", user.id);
+        .eq("id", uid)
+        .select("id");
+      if (saveError || !saved || saved.length === 0) {
+        console.error("stripe_customer_id の保存に失敗:", saveError ?? "0 rows updated");
+        return NextResponse.json({ error: "Checkout セッションの作成に失敗しました" }, { status: 500 });
+      }
     }
 
     // 5. Checkout Session 作成
@@ -114,7 +118,7 @@ export async function POST(request: NextRequest) {
       subscription_data: {
         trial_period_days: hasUsedTrial ? undefined : 7,
         metadata: {
-          supabase_user_id: user.id,
+          supabase_user_id: uid,
         },
       },
     });

@@ -72,7 +72,15 @@ jest.mock("../providers/I18nProvider", () => ({
 }));
 jest.mock("../lib/ads/ads-sdk", () => ({ ensureAdsReady: jest.fn() }));
 jest.mock("../lib/supabase", () => ({
-  supabase: { auth: { verifyOtp: jest.fn(), exchangeCodeForSession: jest.fn(), setSession: jest.fn() } },
+  supabase: {
+    auth: {
+      verifyOtp: jest.fn(),
+      exchangeCodeForSession: jest.fn(),
+      setSession: jest.fn(),
+      // F6 でリンクの処理の前に getSession でログイン中かを見るようになる。未ログインを返す
+      getSession: jest.fn(async () => ({ data: { session: null }, error: null })),
+    },
+  },
 }));
 jest.mock("expo-linking", () => ({
   parse: jest.fn(() => ({ queryParams: {} })),

@@ -245,6 +245,14 @@ const zh: TranslationShape = {
     logout: "退出登录",
     logoutTitle: "退出登录",
     logoutConfirm: "确定要退出登录吗？",
+    deepLinkAlreadyLoggedIn: {
+      title: "您已登录",
+      message: "要使用此链接，请先退出登录，然后再次打开。",
+    },
+    guardianNotAllowed: {
+      title: "家长账户无法登录",
+      description: "家长账户仅限 SwimHub 应用使用，因此无法在 SwimHub Timer 中使用。",
+    },
     entry: {
       title: "SwimHub Timer",
       withApple: "使用 Apple 继续",
@@ -347,6 +355,7 @@ const zh: TranslationShape = {
       unsupportedResponseType: "不支持的响应类型",
       invalidScope: "无效的范围",
       sessionNotFound: "找不到会话",
+      deepLinkFailed: "处理认证链接失败，请重试。",
       emailNotConfirmed:
         "邮箱地址或密码不正确。请检查输入内容后重试。",
       userNotFound: "找不到用户",

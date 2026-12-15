@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { verifyAuth } from "@/lib/api-helpers";
 import { getStripe } from "@/lib/stripe";
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DELETE_STORAGE_MAX_ATTEMPTS = 3;
 const DELETE_STORAGE_RETRY_BASE_DELAY_MS = 500;
 
@@ -25,6 +26,27 @@ function isUserAlreadyDeletedError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const { status, code } = error as { status?: unknown; code?: unknown };
   return status === 404 && code === "user_not_found";
+}
+
+/**
+ * Stripe の呼び出しが「対象が既に無い」(StripeInvalidRequestError: code "resource_missing") で
+ * 失敗したかを判定する。削除の目的は「課金が残らないこと」なので、既に無いなら達成済みとして成功扱いにする。
+ * これ以外のエラーは従来どおり退会を中断する。
+ */
+function isStripeResourceMissing(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  // statusCode は見ない: パラメータで渡した ID (subscriptions.list の customer など) が無いときは
+  // 404 ではなく 400 で返ることがある (未実測)。code だけで判定すれば、どちらでも通る
+  return (error as { code?: unknown }).code === "resource_missing";
+}
+
+async function ignoreStripeResourceMissing<T>(call: Promise<T>): Promise<T | undefined> {
+  try {
+    return await call;
+  } catch (error) {
+    if (isStripeResourceMissing(error)) return undefined;
+    throw error;
+  }
 }
 
 /**
@@ -83,31 +105,47 @@ export async function DELETE(request: NextRequest) {
       .eq("id", uid)
       .single()) as { data: { stripe_customer_id: string | null } | null };
 
-    const customerId = sub?.stripe_customer_id ?? null;
+    // 保存が null でも Stripe で課金している利用者がいる (checkout・portal が保存できていなかった)。
+    // その場合は metadata.supabase_user_id で Stripe を検索し、見つかった顧客を全て削除する
+    const savedCustomerId = sub?.stripe_customer_id ?? null;
 
-    if (customerId) {
-      try {
-        const stripe = getStripe();
-        const activeSubscriptions = await stripe.subscriptions.list({
-          customer: customerId,
-          status: "active",
+    try {
+      const stripe = getStripe();
+      let customerIds: string[];
+      if (savedCustomerId) {
+        customerIds = [savedCustomerId];
+      } else {
+        // 検索クエリに渡す前に UUID 形式を検証する (クエリ注入の防止)。UUID でなければ退会を進めない
+        if (!UUID_REGEX.test(uid)) {
+          console.error("Account deletion aborted: uid is not a UUID");
+          return NextResponse.json({ error: "不正なユーザーIDです" }, { status: 400 });
+        }
+        const found = await stripe.customers.search({
+          query: `metadata["supabase_user_id"]:"${uid}"`,
         });
+        customerIds = found.data.map((customer) => customer.id);
+      }
+
+      for (const customerId of customerIds) {
+        const activeSubscriptions = await ignoreStripeResourceMissing(
+          stripe.subscriptions.list({ customer: customerId, status: "active" }),
+        );
         await Promise.all(
-          activeSubscriptions.data.map((subscription) =>
-            stripe.subscriptions.cancel(subscription.id),
+          (activeSubscriptions?.data ?? []).map((subscription) =>
+            ignoreStripeResourceMissing(stripe.subscriptions.cancel(subscription.id)),
           ),
         );
         // サブスクリプションを解約した上で顧客自体も削除し、課金情報を残さない
-        await stripe.customers.del(customerId);
-      } catch (stripeError) {
-        // Stripe 解約に失敗した場合はアカウント削除自体を中断し、
-        // 「削除されたのに課金が続く」孤児サブスクリプションを防ぐ
-        console.error("Stripe subscription cancellation error:", stripeError);
-        return NextResponse.json(
-          { error: "サブスクリプションの解約に失敗しました。時間をおいて再度お試しください" },
-          { status: 500 },
-        );
+        await ignoreStripeResourceMissing(stripe.customers.del(customerId));
       }
+    } catch (stripeError) {
+      // Stripe の検索・解約に失敗した場合はアカウント削除自体を中断し、
+      // 「削除されたのに課金が続く」孤児サブスクリプションを防ぐ
+      console.error("Stripe subscription cancellation error:", stripeError);
+      return NextResponse.json(
+        { error: "サブスクリプションの解約に失敗しました。時間をおいて再度お試しください" },
+        { status: 500 },
+      );
     }
 
     // ストレージ（画像・動画）削除。失敗したら中断し、孤児ストレージを防ぐ

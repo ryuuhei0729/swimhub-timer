@@ -12,6 +12,30 @@ export interface VerifyAuthResult {
 type VerifyAuthSuccess = { result: VerifyAuthResult };
 type VerifyAuthFailure = { error: NextResponse };
 
+/**
+ * 保護者アカウントを止める。ユーザー権限のクライアントで RPC is_guardian_account を呼ぶ
+ * (service_role には auth.uid() が無く、常に false になるため admin では判定できない)。
+ * 戻り値の null・false は「保護者でない」。判定に失敗したら、保護者でないと決めつけず 503 にする。
+ */
+async function rejectGuardian(supabase: SupabaseClient): Promise<NextResponse | null> {
+  let isGuardian: boolean | null;
+  try {
+    const { data, error } = await supabase.rpc("is_guardian_account");
+    if (error) {
+      console.error("is_guardian_account の判定エラー:", error);
+      return NextResponse.json({ code: "GUARDIAN_CHECK_FAILED" }, { status: 503 });
+    }
+    isGuardian = data as boolean | null;
+  } catch (err) {
+    console.error("is_guardian_account の判定で例外:", err);
+    return NextResponse.json({ code: "GUARDIAN_CHECK_FAILED" }, { status: 503 });
+  }
+  if (isGuardian === true) {
+    return NextResponse.json({ code: "GUARDIAN_NOT_ALLOWED" }, { status: 403 });
+  }
+  return null;
+}
+
 async function verifyBearerToken(
   accessToken: string,
 ): Promise<VerifyAuthSuccess | VerifyAuthFailure> {
@@ -46,6 +70,9 @@ async function verifyBearerToken(
     };
   }
 
+  const guardianError = await rejectGuardian(supabase);
+  if (guardianError) return { error: guardianError };
+
   return {
     result: { uid: user.id, email: user.email, supabase },
   };
@@ -78,6 +105,9 @@ export async function verifyAuth(
       ),
     };
   }
+
+  const guardianError = await rejectGuardian(supabase);
+  if (guardianError) return { error: guardianError };
 
   return {
     result: { uid: user.id, email: user.email, supabase },

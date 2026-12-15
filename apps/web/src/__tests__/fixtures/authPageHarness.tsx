@@ -7,7 +7,10 @@
  *  - next/navigation          … useRouter は authPage.router。useSearchParams は setSearchParams() の値、
  *                                useParams は { locale }、usePathname は setPathname() の値
  *  - @/lib/supabase/client    … getSupabaseBrowserClient は authPage.supabase (偽物)。
- *                                本物の AuthProvider を通すので、ページと AuthProvider の受け渡しを決め打ちしない
+ *                                本物の AuthProvider を通すので、ページと AuthProvider の受け渡しを決め打ちしない。
+ *                                rpc("is_guardian_account") は setGuardian() の値で答える (既定は false = 保護者でない)。
+ *                                onAuthStateChange の購読者には emitAuthEvent() で通知でき、signOut も本物と同じく
+ *                                セッションを消して SIGNED_OUT を通知する
  *
  * 文言は本物の I18nProvider (@swimhub-timer/i18n の5ロケール) を通す。期待値は tr() で同じリソースから引く
  * (手書きの訳は文言の更新に追従できない)。tr() はキーが無ければ投げる
@@ -50,10 +53,21 @@ vi.mock("next/navigation", () => ({
 // ---------------------------------------------------------------------------
 type FakeSession = { user: { id: string; email: string }; access_token: string } | null;
 
+/** null は「保護者でない」(v2 の裁定)。"error" は判定のエラー */
+type GuardianAnswer = boolean | null | "error";
+
 const sb = vi.hoisted(() => {
-  const state: { session: unknown } = { session: null };
+  const state: { session: unknown; guardian: boolean | null | "error" } = { session: null, guardian: false };
+  type Listener = (event: string, session: unknown) => void;
+  const listeners = new Set<Listener>();
+  const emit = (event: string, session: unknown) => {
+    for (const l of [...listeners]) l(event, session);
+  };
   const auth = {
-    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    onAuthStateChange: vi.fn((listener: Listener) => {
+      listeners.add(listener);
+      return { data: { subscription: { unsubscribe: vi.fn(() => listeners.delete(listener)) } } };
+    }),
     getSession: vi.fn(async () => ({ data: { session: state.session } })),
     getUser: vi.fn(async () => ({
       data: { user: (state.session as { user?: unknown } | null)?.user ?? null },
@@ -64,15 +78,31 @@ const sb = vi.hoisted(() => {
     signUp: vi.fn(),
     resetPasswordForEmail: vi.fn(),
     updateUser: vi.fn(),
-    signOut: vi.fn(async () => ({ error: null })),
+    // 本物と同じく、サインアウトしたらセッションを消して購読者に SIGNED_OUT を通知する
+    signOut: vi.fn<(options?: { scope?: string }) => Promise<{ error: null }>>(async () => {
+      state.session = null;
+      emit("SIGNED_OUT", null);
+      return { error: null };
+    }),
   };
+  // F7-2: 保護者アカウントかの判定 (ユーザー権限で is_guardian_account を呼ぶ)
+  const rpc = vi.fn(async (name: string) => {
+    if (name !== "is_guardian_account") {
+      return { data: null, error: { code: "PGRST202", message: `unexpected rpc ${name}` } };
+    }
+    if (state.guardian === "error") {
+      return { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+    }
+    return { data: state.guardian, error: null };
+  });
   // AuthProvider がログイン中にプランを読む (user_subscriptions)。無料プランの行を返す
   const single = vi.fn(async () => ({ data: { plan: "free", status: null }, error: null }));
   const client = {
     auth,
+    rpc,
     from: vi.fn(() => ({ select: () => ({ eq: () => ({ single }) }) })),
   };
-  return { state, client };
+  return { state, client, emit, listeners };
 });
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -118,6 +148,17 @@ export function setSession(session: FakeSession): void {
   sb.state.session = session;
 }
 
+/** rpc("is_guardian_account") の答え。true なら保護者 */
+export function setGuardian(answer: GuardianAnswer): void {
+  sb.state.guardian = answer;
+}
+
+/** onAuthStateChange の購読者に通知する (ログイン・トークン更新など)。session も差し替える */
+export function emitAuthEvent(event: string, session: FakeSession): void {
+  sb.state.session = session;
+  sb.emit(event, session);
+}
+
 export function setSearchParams(search: string): void {
   nav.search = search;
 }
@@ -133,6 +174,7 @@ export function resetAuthPageHarness(): void {
   nav.locale = "ja";
   nav.pathname = "/ja/login";
   sb.state.session = null;
+  sb.state.guardian = false;
   sb.client.auth.signInWithOAuth.mockReset().mockResolvedValue({ data: {}, error: null });
   sb.client.auth.signInWithPassword
     .mockReset()

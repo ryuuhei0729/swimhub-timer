@@ -85,7 +85,7 @@ describe("redirectSystemPath", () => {
   });
 
   it("依頼以外の URL はそのまま", () => {
-    const path = "swimhubtimer://auth/callback?code=x";
+    const path = "swimhubtimer://editor";
     expect(redirectSystemPath({ path, initial: false })).toBe(path);
   });
 });
