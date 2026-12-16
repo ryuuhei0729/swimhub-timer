@@ -55,14 +55,17 @@ export default function GetStartedScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.header}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
+        {/* 起動直後は AuthGate の replace で来るので戻り先が無い。push で来たときだけ出す */}
+        {router.canGoBack() && (
+          <Pressable
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.back")}
+          >
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.content}>

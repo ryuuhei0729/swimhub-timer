@@ -1,1 +1,1 @@
-schwimmen,stoppuhr,timer,video,overlay,rennen,zwischenzeit,wettkampf,schwimmtraining,zeitmessung
+schwimmer,wettkampf,rennen,rundenzeit,zeitmessung,overlay,kamera,trainer,analyse,startsignal,split

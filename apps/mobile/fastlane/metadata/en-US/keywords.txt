@@ -1,1 +1,1 @@
-swimming,swim,stopwatch,timer,race,video,overlay,lap,split,times,coach,analysis
+ストップウオッチ,計時,記録,自己ベスト,ベスト,振り返り,区間,ターン,スタート,電子音,短水路,長水路,自由形,平泳ぎ,背泳ぎ,バタフライ,個人メドレー,リレー,ジュニア,選手,指導,字幕,保護者

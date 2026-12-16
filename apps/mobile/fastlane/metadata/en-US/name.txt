@@ -1,1 +1,1 @@
-SwimHub Timer
+SwimHub Timer - Swim Stopwatch

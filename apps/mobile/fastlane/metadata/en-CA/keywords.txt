@@ -1,1 +1,1 @@
-swimming,swim,stopwatch,timer,race,video,overlay,lap,split,times,coach,analysis
+swimming,swimmer,split,overlay,camera,meet,gala,coach,analysis,clock,pool,training,masters,club,film
